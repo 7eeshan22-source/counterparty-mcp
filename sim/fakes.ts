@@ -215,14 +215,22 @@ export interface FacConfig {
 }
 /** Emulates on-chain EIP-3009: a (payer, nonce) can be settled once; amounts are recorded. */
 export class SimFacilitator {
-  usedNonce = new Set<string>();
-  settled = new Map<string, { amount: bigint; network: string; payTo: string; payer: string }>(); // tx -> record
+  usedNonce = new Map<string, number>(); // (network|payer|nonce) -> settle time
+  /** Settled transactions not yet seen in a response (the simulator removes them once delivered). */
+  settled = new Map<string, { amount: bigint; network: string; payTo: string; payer: string }>();
+  settledTotal = 0n;
+  settledCount = 0;
   verifies = 0;
   settles = 0;
   txSeq = 0;
   constructor(private cfg: FacConfig, private forgedSigs: Set<string>) {}
   private key(p: any) {
     return `${p.accepted?.network}|${String(p.payload.authorization.from).toLowerCase()}|${String(p.payload.authorization.nonce).toLowerCase()}`;
+  }
+  /** Memory bound for long runs: an EIP-3009 authorization is only valid for minutes, so a nonce
+   *  settled more than a day ago can never reach settlement again (precheck rejects it as expired). */
+  forgetOlderThan(t: number) {
+    for (const [k, at] of this.usedNonce) if (at < t) this.usedNonce.delete(k);
   }
   async verify(p: any, r: any) {
     this.verifies++;
@@ -243,9 +251,12 @@ export class SimFacilitator {
     if (this.forgedSigs.has(p.payload.signature)) return { success: false, errorReason: "invalid_signature", transaction: "", network: r.network };
     if (this.usedNonce.has(k)) return { success: false, errorReason: "nonce_already_used", transaction: "", network: r.network };
     if (this.cfg.settleFail()) return { success: false, errorReason: "insufficient_funds", transaction: "", network: r.network };
-    this.usedNonce.add(k);
+    this.usedNonce.set(k, clock.now);
     const tx = "0x" + (++this.txSeq).toString(16).padStart(64, "0");
-    this.settled.set(tx, { amount: BigInt(p.payload.authorization.value), network: r.network, payTo: r.payTo, payer: p.payload.authorization.from.toLowerCase() });
+    const amount = BigInt(p.payload.authorization.value);
+    this.settled.set(tx, { amount, network: r.network, payTo: r.payTo, payer: p.payload.authorization.from.toLowerCase() });
+    this.settledTotal += amount;
+    this.settledCount++;
     return { success: true, transaction: tx, network: r.network, payer: p.payload.authorization.from };
   }
 }

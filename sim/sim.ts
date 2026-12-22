@@ -7,7 +7,7 @@
  *
  * Prints one JSON summary line (and exits 1 if any invariant failed).
  */
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import type { Env } from "../src/env";
 import { runPaid, stableStringify } from "../src/payments/paywall";
 import { completeTopup, getAccount, handleTopup, hashKey, newApiKey } from "../src/payments/credits";
@@ -77,7 +77,8 @@ console.log = () => {};
 console.error = (s: unknown) => {
   let evt = "text";
   try {
-    evt = JSON.parse(String(s)).evt ?? "json";
+    const j = JSON.parse(String(s));
+    evt = (j.evt ?? "json") + (j.what ? `:${j.what}` : "");
   } catch {}
   errorsByEvt.set(evt, (errorsByEvt.get(evt) ?? 0) + 1);
 };
@@ -255,9 +256,25 @@ const PRICE_MICROS: Record<string, number> = Object.fromEntries(Object.entries(p
 for (const t of TOOLS) if (PRICE_MICROS[t] !== Math.round(PRICES[t].usd * 1e6)) violation("price_table_mismatch", { t, json: PRICE_MICROS[t], src: PRICES[t].usd });
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const trialServed = new Map<string, number>(); // day|client -> trial executions
-const spendByDayPayer = new Map<string, number>(); // day|payer -> fresh settled micros
-const txFirst = new Map<string, { tool: string; nonce: string; args: string }>();
+// The daily spend cap is a KV read-then-write; overruns are reported, not counted as failed invariants.
+const capOver = { days: 0, maxOverUsd: 0, payerDaysAtCap: 0 };
+function capCheck(n: number) {
+  const cap = Number(scenario.capUsd) * 1e6;
+  if (n >= cap - 150_000) capOver.payerDaysAtCap++;
+  if (n > cap) {
+    capOver.days++;
+    capOver.maxOverUsd = Math.max(capOver.maxOverUsd, (n - cap) / 1e6);
+  }
+}
+const trialServed = new Map<string, number>(); // day|client -> trial executions (pruned after 3 days)
+let trialIdentities = 0;
+const spendByDayPayer = new Map<string, number>(); // day|payer -> fresh settled micros (pruned after 3 days)
+const txFirst = new Map<string, string>(); // tx -> "tool|nonce|hash(args)" of the request it was settled for
+const h32 = (s: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+};
 let chargedCreditMicros = 0;
 let creditedTopupMicros = 0;
 let x402FreshMicros = 0;
@@ -316,6 +333,7 @@ function checkResponse(kind: "nopay" | "x402" | "credit", tool: ToolName, r: R |
   if ("trial/remaining-today" in meta) {
     const k = `${ctx.day}|${ctx.client}`;
     const n = (trialServed.get(k) ?? 0) + 1;
+    if (n === 1) trialIdentities++;
     trialServed.set(k, n);
     inc("trial_executions");
     if (n > Number(scenario.trial)) violation("trial_limit_exceeded", { k, n });
@@ -327,20 +345,22 @@ function checkResponse(kind: "nopay" | "x402" | "credit", tool: ToolName, r: R |
   const pay = meta[META_PAYMENT_RESPONSE] as any;
   if (kind === "x402") {
     if (!pay?.transaction) return violation("x402_content_without_settlement", { tool });
-    const s = fac.settled.get(pay.transaction);
-    if (!s) return violation("x402_unknown_tx", { tx: pay.transaction });
-    if (s.amount !== BigInt(PRICE_MICROS[tool]!)) violation("x402_wrong_price", { tool, amount: String(s.amount) });
-    if (s.payTo.toLowerCase() !== PAY_TO.toLowerCase()) violation("x402_wrong_payto", s);
     const first = txFirst.get(pay.transaction);
+    const req = `${tool}|${ctx.nonce}|${h32(ctx.argsKey ?? "")}`;
     if (!first) {
-      txFirst.set(pay.transaction, { tool, nonce: ctx.nonce!, args: ctx.argsKey! });
+      const s = fac.settled.get(pay.transaction);
+      if (!s) return violation("x402_unknown_tx", { tx: pay.transaction });
+      if (s.amount !== BigInt(PRICE_MICROS[tool]!)) violation("x402_wrong_price", { tool, amount: String(s.amount) });
+      if (s.payTo.toLowerCase() !== PAY_TO.toLowerCase()) violation("x402_wrong_payto", { tool });
+      fac.settled.delete(pay.transaction); // delivered; whatever stays in fac.settled was never delivered
+      txFirst.set(pay.transaction, req);
       x402FreshMicros += PRICE_MICROS[tool]!;
       const k = `${ctx.day}|${ctx.payer}`;
       spendByDayPayer.set(k, (spendByDayPayer.get(k) ?? 0) + PRICE_MICROS[tool]!);
       inc("x402_paid_fresh");
     } else {
       inc("x402_idempotent_replays");
-      if (first.nonce !== ctx.nonce || first.tool !== tool || first.args !== ctx.argsKey) violation("x402_tx_served_for_other_request", { first, tool });
+      if (first !== req) violation("x402_tx_served_for_other_request", { first, req });
     }
   } else if (kind === "credit") {
     if (meta["credit/charged-usd"] === undefined) return violation("credit_content_without_charge", { tool });
@@ -846,6 +866,11 @@ for (let d = 0; d < DAYS; d++) {
   await settle(checkBalances());
   await snapshotStats();
   kv.purge();
+  // keep memory bounded on long runs: per-day model state is only needed for the current days
+  const cutoff = isoDay(dayStart - 3 * 86400e3);
+  for (const k of trialServed.keys()) if (k.slice(0, 10) < cutoff) trialServed.delete(k);
+  for (const [k, n] of spendByDayPayer) if (k.slice(0, 10) < cutoff) (capCheck(n), spendByDayPayer.delete(k));
+  fac.forgetOlderThan(clock.now - 86400e3);
   // expiry check: no trial / spend counters older than their 2-day TTL survive
   for (const k of kv.store.keys()) {
     if (k.startsWith("trial:") || k.startsWith("spend:")) {
@@ -854,6 +879,7 @@ for (let d = 0; d < DAYS; d++) {
       if (age > 3.01) violation("counter_not_expired", { k, age });
     }
   }
+  if (argv.progressFile && d % 30 === 0) appendFileSync(argv.progressFile, `${scenario.name} seed ${SEED} day ${d} ${isoDay(dayStart)} calls=${C.get("calls")} wall=${Math.round((performance.now() - wall0) / 1000)}s rss=${Math.round(process.memoryUsage().rss / 1e6)}MB violations=${V.size}\n`);
   if (argv.progress && d % 100 === 0) process.stderr.write(`${scenario.name} day ${d} ${isoDay(dayStart)} calls=${C.get("calls")} wall=${Math.round((performance.now() - wall0) / 1000)}s\n`);
 }
 await drain(clock.now + 5 * 86400e3); // finish queued flows (the longest waits are payments clearing days later)
@@ -866,11 +892,8 @@ kv.purge();
 // ---------------------------------------------------------------- reconciliation
 for (const m of creditModels.values()) touchedKeys.add(m);
 await settle(checkBalances());
-let settledMicros = 0n;
-for (const [tx, s] of fac.settled) {
-  settledMicros += s.amount;
-  if (!txFirst.has(tx)) violation("x402_settled_but_no_content_delivered", { tx });
-}
+const settledMicros = fac.settledTotal;
+for (const [tx] of fac.settled) violation("x402_settled_but_no_content_delivered", { tx });
 const statSum: Record<string, number> = {};
 for (const c of statsSnap.values()) for (const [k, n] of Object.entries(c)) statSum[k] = (statSum[k] ?? 0) + n;
 if (BigInt(x402FreshMicros) !== settledMicros) violation("x402_settled_vs_delivered_mismatch", { delivered: x402FreshMicros, settled: String(settledMicros) });
@@ -888,14 +911,7 @@ if (ledgerTopped !== creditedTopupMicros) violation("total_topped_mismatch", { l
 if (ledgerBalances + chargedCreditMicros !== creditedTopupMicros) violation("credit_conservation", { ledgerBalances, chargedCreditMicros, creditedTopupMicros });
 if (creditedTopupMicros > paypal.moneyTakenMicros()) violation("credit_created_from_nothing", { creditedTopupMicros, taken: paypal.moneyTakenMicros() });
 // The daily spend cap is a KV read-then-write; it is reported, not counted as a failed invariant.
-const capOver = { days: 0, maxOverUsd: 0, payerDaysAtCap: 0 };
-for (const [, n] of spendByDayPayer) {
-  if (n >= Number(scenario.capUsd) * 1e6 - 150_000) capOver.payerDaysAtCap++;
-  if (n > Number(scenario.capUsd) * 1e6) {
-    capOver.days++;
-    capOver.maxOverUsd = Math.max(capOver.maxOverUsd, (n - Number(scenario.capUsd) * 1e6) / 1e6);
-  }
-}
+for (const [, n] of spendByDayPayer) capCheck(n);
 const census = kv.census();
 for (const p of Object.keys(census)) if (p !== "ofac") violation("kv_state_not_expired", { p, n: census[p] });
 for (const [p, n] of kv.noTtlWrites) if (p !== "ofac" && p !== "credit") violation("kv_write_without_ttl", { p, n });
@@ -920,7 +936,7 @@ const summary = {
   counters: Object.fromEntries([...C].sort()),
   money: {
     x402_settled_usd: Number(settledMicros) / 1e6,
-    x402_settled_tx: fac.settled.size,
+    x402_settled_tx: fac.settledCount,
     credit_topped_usd: creditedTopupMicros / 1e6,
     credit_spent_usd: chargedCreditMicros / 1e6,
     credit_outstanding_usd: ledgerBalances / 1e6,
@@ -932,7 +948,7 @@ const summary = {
   facilitator: { verifies: fac.verifies, settles: fac.settles },
   paypal: { orders: paypal.orders.size, captures_called: paypal.capturesCalled },
   credit_keys: doObjects,
-  trial_identities: trialServed.size,
+  trial_identities: trialIdentities,
   max_counter_age_days: Math.round(maxTrialKeyAgeDays * 100) / 100,
   console_error_evts: Object.fromEntries(errorsByEvt),
   fuzz_pure_ms: fuzzMs,
