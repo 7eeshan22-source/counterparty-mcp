@@ -98,8 +98,10 @@ interface StoredIndex {
   entries: SdnEntry[];
 }
 
-type Loaded = { at: number; entries: SdnEntry[]; normalized: { e: SdnEntry; names: string[]; norm: string[] }[] };
+type Loaded = { at: number; entries: SdnEntry[]; normalized: { e: SdnEntry; names: string[]; norm: string[] }[]; checkedAt?: number };
 let cache: Loaded | null = null;
+/** Once the cached index is over 6 h old, how often an isolate looks in KV for a newer one. */
+const KV_RECHECK_MS = 10 * 60 * 1000;
 
 function toLoaded(idx: StoredIndex): Loaded {
   return { at: idx.at, entries: idx.entries, normalized: idx.entries.map((e) => {
@@ -134,15 +136,20 @@ export async function refreshSdnIndex(kv: KVNamespace, fetchImpl: typeof fetch =
 }
 
 export async function loadSdn(opts: { kv?: KVNamespace; fetchImpl?: typeof fetch } = {}, now = Date.now()) {
-  if (cache && now - cache.at < REFRESH_MS) return cache;
   if (opts.kv) {
     // Requests never download the list: Cloudflare can't reach Treasury's GovCloud S3 host (HTTP 525).
     // The index is loaded by `npm run seed:ofac` (GitHub Action every 6 h) or by the Worker cron if it can.
+    // An index older than 6 h (the seed run is late or failed) is looked for again at most every
+    // 10 minutes, not re-read and re-parsed on every request; it is re-parsed only if it changed.
+    if (cache && (now - cache.at < REFRESH_MS || (cache.checkedAt !== undefined && now - cache.checkedAt < KV_RECHECK_MS))) return cache;
     const stored = await opts.kv.get<StoredIndex>(SDN_KV_KEY, "json");
     if (!stored) throw new UpstreamError("ofac_index", 503, "Sanctions list not loaded yet");
-    cache = toLoaded(stored);
+    const next = cache && cache.at === stored.at ? cache : toLoaded(stored);
+    next.checkedAt = now;
+    cache = next;
     return cache;
   }
+  if (cache && now - cache.at < REFRESH_MS) return cache;
   const idx = await downloadSdn(opts.fetchImpl, now);
   cache = toLoaded(idx);
   return cache;

@@ -180,6 +180,19 @@ export type TopupOutcome =
   | { kind: "credited"; addedUsd: number; balanceUsd: number; hint: string }
   | { kind: "pending" | "not_approved" | "declined" | "not_found" | "mismatch" | "error"; hint?: string };
 
+/**
+ * Updates an order's status record. Only a shortcut for the next return-page load: if KV refuses the
+ * write (for example a second write within a second when the page loads twice), the next load asks
+ * PayPal again and the ledger still adds the order at most once.
+ */
+async function saveRecord(env: Env, recKey: string, record: TopupRecord, ttl: number) {
+  try {
+    await env.LEDGER.put(recKey, JSON.stringify(record), { expirationTtl: ttl });
+  } catch (e) {
+    console.error(JSON.stringify({ evt: "kv_write_failed", what: "topup_record", err: String(e) }));
+  }
+}
+
 /** Captures the order PayPal sent the buyer back with, and adds its amount to the key once. */
 export async function completeTopup(env: Env, orderId: string, fetchImpl: typeof fetch): Promise<TopupOutcome> {
   if (!/^[A-Z0-9]{8,40}$/.test(orderId)) return { kind: "not_found" };
@@ -199,7 +212,7 @@ export async function completeTopup(env: Env, orderId: string, fetchImpl: typeof
     return { kind: "error", hint };
   }
   if (cap.status === "pending") {
-    await env.LEDGER.put(recKey, JSON.stringify({ ...record, status: "pending" }), { expirationTtl: TOPUP_TTL });
+    await saveRecord(env, recKey, { ...record, status: "pending" }, TOPUP_TTL);
     return { kind: "pending", hint };
   }
   if (cap.status === "not_approved") return { kind: "not_approved", hint };
@@ -208,13 +221,13 @@ export async function completeTopup(env: Env, orderId: string, fetchImpl: typeof
 
   if (cap.currency !== "USD" || cap.value !== record.value) {
     console.error(JSON.stringify({ evt: "PAYPAL_AMOUNT_MISMATCH", order: orderId, got: `${cap.currency} ${cap.value}`, expected: `USD ${record.value}` }));
-    await env.LEDGER.put(recKey, JSON.stringify({ ...record, status: "amount_mismatch", captureId: cap.captureId }), { expirationTtl: TOPUP_TTL_DONE });
+    await saveRecord(env, recKey, { ...record, status: "amount_mismatch", captureId: cap.captureId }, TOPUP_TTL_DONE);
     return { kind: "mismatch", hint };
   }
   // The ledger adds each order at most once, so a second return page (or a retry after a crash
   // between capture and credit) is safe: it either adds the missing credit or adds nothing.
   const t = await ledgerCall<TopupResult>(env, { op: "topup", keyHash: record.keyHash, orderId, micros: record.micros, hint });
-  await env.LEDGER.put(recKey, JSON.stringify({ ...record, status: "credited", captureId: cap.captureId }), { expirationTtl: TOPUP_TTL_DONE });
+  await saveRecord(env, recKey, { ...record, status: "credited", captureId: cap.captureId }, TOPUP_TTL_DONE);
   if (!t.added) return { kind: "credited", addedUsd: 0, balanceUsd: usd(t.balanceMicros), hint };
   countMicros("topup_micro_usd", record.micros);
   console.log(JSON.stringify({ evt: "topup_credited", order: orderId, capture: cap.captureId, usd: record.value, method: record.method }));
