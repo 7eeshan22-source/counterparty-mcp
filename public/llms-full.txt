@@ -1,22 +1,23 @@
 # Counterparty MCP
 
-> Pay-per-call counterparty due-diligence tools for AI agents: OFAC SDN sanctions screening, SEC EDGAR filings with red-flag 8-K detection, XBRL annual financials, GLEIF LEI records, and a one-call counterparty brief. No account or API key: paid tools settle per call in USDC via x402.
+> Pay-per-call counterparty due-diligence tools for AI agents: OFAC SDN and non-SDN sanctions screening (one name or a list of up to 25, with an explained clear / review / likely_match decision), SEC EDGAR filings with red-flag 8-K detection, XBRL annual financials, GLEIF LEI records, and a one-call counterparty brief (JSON or a ready-to-share Markdown report). No account or API key: paid tools settle per call in USDC via x402.
 
 - MCP endpoint (Streamable HTTP, stateless): https://counterparty-mcp.7eeshan.workers.dev/mcp
-- Payment: x402 v2 MCP transport, scheme "exact", USDC on eip155:8453. Unpaid calls to paid tools return isError=true with a PaymentRequired object; retry with params._meta["x402/payment"].
+- Payment: x402 v2 MCP transport, scheme "exact", USDC on eip155:8453 (the PaymentRequired accepts[] lists one option per network; pay on any one). Unpaid calls to paid tools return isError=true with a PaymentRequired object; retry with params._meta["x402/payment"].
 - Idempotent: retrying the same tool + arguments with the same signed payment returns the original result and does not charge again.
 - You are only charged when the tool succeeds. Upstream errors return isError without settlement.
-- Data sources: U.S. Treasury OFAC SDN list, SEC EDGAR APIs, GLEIF LEI API (all public, official).
+- Data sources: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, SEC EDGAR APIs, GLEIF LEI API (all public, official).
 - Not legal advice; potential matches must be confirmed against the cited source.
 
 ## Tools
 
 - [resolve_company](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#resolve_company): free. Find SEC-registered companies by name, ticker or CIK. Returns CIK, ticker, name, match score.
 - [lei_lookup](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#lei_lookup): $0.01. GLEIF LEI record by LEI code or legal name: registration status (lapsed?), jurisdiction, legal address, direct and ultimate parent. Works for non-US entities.
-- [screen_sanctions](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#screen_sanctions): $0.02. Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN list. Returns scored potential matches, sanctions programs and Treasury source links.
+- [screen_sanctions](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#screen_sanctions): $0.02. Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists. Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and Treasury source links. Pass previous_hit_ids to re-screen and get a change summary.
 - [sec_filings](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#sec_filings): $0.02. Company profile plus recent EDGAR filings with 8-K items decoded and red flags marked (bankruptcy, auditor change, restatement, delisting notice, cyber incident, change in control).
 - [financial_snapshot](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#financial_snapshot): $0.03. Latest annual revenue, net income, assets, liabilities, equity, cash, debt, operating cash flow from XBRL, plus current ratio, leverage, net margin.
-- [counterparty_brief](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#counterparty_brief): $0.15. One-call due-diligence brief: resolve + SEC profile + red-flag 8-Ks + filing timeliness + financial ratios + OFAC screening of current and former names + LEI status, with risk flags and evidence links.
+- [counterparty_brief](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#counterparty_brief): $0.15. One-call due-diligence brief: resolve + SEC profile + red-flag 8-Ks + filing timeliness + financial ratios + OFAC screening of current and former names + LEI status, with risk flags and evidence links. format "report" adds a Markdown report ready to paste into a doc or print to PDF.
+- [screen_sanctions_batch](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#screen_sanctions_batch): $0.20. Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.
 
 ## Docs
 
@@ -32,7 +33,62 @@ Any MCP client that supports Streamable HTTP:
 { "mcpServers": { "counterparty": { "url": "https://counterparty-mcp.7eeshan.workers.dev/mcp" } } }
 ```
 
-To pay automatically, use an x402-capable MCP client (for example the x402 MCP client wrappers in the `@x402/mcp` package, Cloudflare Agents' `withX402Client`, or an MCP gateway that supports x402) with a wallet holding USDC on eip155:8453.
+Claude Code:
+
+```bash
+claude mcp add --transport http counterparty https://counterparty-mcp.7eeshan.workers.dev/mcp
+```
+
+Claude Desktop:
+
+```text
+Settings > Connectors > Add custom connector
+Name: Counterparty
+URL:  https://counterparty-mcp.7eeshan.workers.dev/mcp
+```
+
+Cursor:
+
+```json
+// .cursor/mcp.json
+{
+  "mcpServers": {
+    "counterparty": {
+      "url": "https://counterparty-mcp.7eeshan.workers.dev/mcp"
+    }
+  }
+}
+```
+
+curl:
+
+```bash
+# Free: find a company
+curl -s https://counterparty-mcp.7eeshan.workers.dev/mcp \
+  -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"resolve_company","arguments":{"query":"Tesla"}}}'
+
+# Paid over plain HTTP x402: an unpaid GET returns 402 + PAYMENT-REQUIRED
+curl -i 'https://counterparty-mcp.7eeshan.workers.dev/x402/screen_sanctions?name=Rosneft'
+```
+
+Python:
+
+```python
+import requests
+
+r = requests.post(
+    "https://counterparty-mcp.7eeshan.workers.dev/mcp",
+    headers={"accept": "application/json, text/event-stream"},
+    # With prepaid credit, add: "authorization": "Bearer cpk_..."
+    json={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"screen_sanctions_batch","arguments":{"names":["Rosneft","Acme Trading LLC"]}}},
+)
+print(r.json()["result"]["content"][0]["text"])
+```
+
+Using Claude Desktop, Claude Code, Cursor or another assistant without a wallet? Add Coinbase Payments MCP (`npx @coinbase/payments-mcp`) or Coinbase Wallet MCP (`https://wallet-mcp.coinbase.com`) next to this server, fund it with a few dollars of USDC on Base, and the assistant can pay per call.
+
+For your own agent code, use an x402-capable MCP client (for example the x402 MCP client wrappers in the `@x402/mcp` package, Cloudflare Agents' `withX402Client`, or an MCP gateway that supports x402) with a wallet holding USDC on eip155:8453.
 
 ## Payment flow
 
@@ -43,6 +99,10 @@ To pay automatically, use an x402-capable MCP client (for example the x402 MCP c
 
 Error codes in PaymentRequired.error: amount_mismatch, payto_mismatch, network_mismatch, authorization_expired, authorization_window_too_long, payment_already_used, invalid_payment_payload, Settlement failed: <reason>.
 Other tool errors (JSON in content[0].text): spend_cap_reached, payment_in_progress, facilitator_unavailable, upstream_unavailable, not_found.
+
+## Plain HTTP (no MCP needed)
+
+Every paid tool is also a standard x402 HTTP endpoint, so any x402 client (x402-fetch, x402-axios, agent wallets) can buy it directly: `GET https://counterparty-mcp.7eeshan.workers.dev/x402/<tool>?<arg>=<value>` (or POST a JSON body), e.g. `https://counterparty-mcp.7eeshan.workers.dev/x402/screen_sanctions?name=Rosneft`. Unpaid requests get HTTP 402 with a base64 `PAYMENT-REQUIRED` header; retry with `PAYMENT-SIGNATURE` (v1: `X-PAYMENT`) and receive the JSON result plus `PAYMENT-RESPONSE`. Same prices; charged only if the call succeeds. List: https://counterparty-mcp.7eeshan.workers.dev/x402
 
 ## Limits
 
@@ -81,7 +141,7 @@ Example prompt: "Who is the ultimate parent of LEI 5493001KJTIIGC8Y1R12?"
 
 Price: $0.02 per successful call (trial-eligible).
 
-Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN list. Returns scored potential matches, sanctions programs and Treasury source links.
+Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists. Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and Treasury source links. Pass previous_hit_ids to re-screen and get a change summary.
 
 Example arguments:
 
@@ -123,12 +183,26 @@ Example prompt: "Summarize the latest annual financials for CIK 320193."
 
 Price: $0.15 per successful call.
 
-One-call due-diligence brief: resolve + SEC profile + red-flag 8-Ks + filing timeliness + financial ratios + OFAC screening of current and former names + LEI status, with risk flags and evidence links.
+One-call due-diligence brief: resolve + SEC profile + red-flag 8-Ks + filing timeliness + financial ratios + OFAC screening of current and former names + LEI status, with risk flags and evidence links. format "report" adds a Markdown report ready to paste into a doc or print to PDF.
 
 Example arguments:
 
 ```json
-{"query": "Tesla"}
+{"query": "Tesla", "format": "report"}
 ```
 
 Example prompt: "Run a counterparty check on our new vendor Acme Corp before we sign."
+
+## screen_sanctions_batch
+
+Price: $0.20 per successful call.
+
+Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.
+
+Example arguments:
+
+```json
+{"names": ["Rosneft", "Acme Trading LLC", "Globex Corporation"], "type": "entity"}
+```
+
+Example prompt: "Screen these 20 new suppliers for sanctions before we pay them."
