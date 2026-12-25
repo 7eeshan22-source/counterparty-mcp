@@ -51,9 +51,13 @@ function queryArgs(u: URL): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of u.searchParams) {
     if (k === "limit" || k === "threshold") out[k] = Number(v);
-    else if (k === "forms") out[k] = v.split(",").map((x) => x.trim()).filter(Boolean);
+    else if (k === "forms" || k === "previous_hit_ids") out[k] = v.split(",").map((x) => x.trim()).filter(Boolean);
+    else if (k === "names") continue;
     else out[k] = v;
   }
+  // Batch names: repeat ?names=...&names=..., or separate them with | (company names often contain commas).
+  const names = u.searchParams.getAll("names");
+  if (names.length) out.names = (names.length === 1 ? names[0]!.split(/[|\n]/) : names).map((x) => x.trim()).filter(Boolean);
   return out;
 }
 
@@ -189,7 +193,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
         case "/":
           // Browsers get the landing page; agents and tools that don't ask for HTML get llms.txt.
           if ((request.headers.get("accept") ?? "").includes("text/html")) {
-            return new Response(landingHtml(base, env.X402_NETWORK, extraNetworks(env), { credits: paypalEnabled(env) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+            return new Response(landingHtml(base, env.X402_NETWORK, extraNetworks(env), { credits: paypalEnabled(env), trialPerDay: Number(env.FREE_TRIAL_CALLS_PER_DAY || 0) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
           }
           return Response.redirect(`${base}/llms.txt`, 302);
         case "/v1/topup":

@@ -15,6 +15,7 @@ import { memoryCreditsNamespace } from "../src/payments/creditLedger";
 import { PRICES, type ToolName } from "../src/pricing";
 import { flushStats } from "../src/metering";
 import { buildIndex, screen, SDN_KV_KEY, _resetSdnCache } from "../src/data/ofac";
+import { screenBatch } from "../src/data/screening";
 import { filings, financialSnapshot, resolveCompany, _resetTickerCache } from "../src/data/sec";
 import { leiByCode, leiSearch } from "../src/data/gleif";
 import { UpstreamError } from "../src/data/http";
@@ -186,6 +187,11 @@ function execFor(tool: ToolName, args: any): () => Promise<R> {
           const r = await screen(String(args.name), { type: args.type ?? "any", kv: env.LEDGER });
           return ok({ query: args.name, potential_match: r.hits.length > 0, ...r });
         }
+        case "screen_sanctions_batch": {
+          inc("ofac_screens", args.names.length);
+          const r = await screenBatch(args.names, { type: args.type ?? "any", kv: env.LEDGER });
+          return r.summary.screened ? ok(r) : fail("invalid_arguments", "no valid names");
+        }
         case "sec_filings":
           return ok(await filings(String(args.cik), sec, { limit: 20 }));
         case "financial_snapshot":
@@ -225,6 +231,8 @@ function argsFor(tool: ToolName, weird = false): any {
       return { query: weird ? name : rng.pick(["AAPL", "Tesla", "1002", "Shaky", "Rosneft Oil Company", "nothing here"]) };
     case "screen_sanctions":
       return { name, ...(rng.chance(0.3) ? { type: rng.pick(["entity", "individual", "any"]) } : {}) };
+    case "screen_sanctions_batch":
+      return { names: Array.from({ length: 1 + rng.int(25) }, () => (weird ? weirdString(60) : rng.pick(NAMES))) };
     case "sec_filings":
     case "financial_snapshot":
       return { cik: String(1000 + rng.int(10)).padStart(10, "0") };

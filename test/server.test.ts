@@ -27,11 +27,11 @@ beforeEach(() => {
 });
 
 describe("discovery", () => {
-  it("lists the six tools with prices in descriptions", async () => {
+  it("lists the seven tools with prices in descriptions", async () => {
     const env = makeEnv();
     const r = await rpc(env, { clientIp: "c1", fetchImpl: mockFetch().impl }, "tools/list");
     const names = r.tools.map((t: any) => t.name).sort();
-    expect(names).toEqual(["counterparty_brief", "financial_snapshot", "lei_lookup", "resolve_company", "screen_sanctions", "sec_filings"]);
+    expect(names).toEqual(["counterparty_brief", "financial_snapshot", "lei_lookup", "resolve_company", "screen_sanctions", "screen_sanctions_batch", "sec_filings"]);
     expect(r.tools.find((t: any) => t.name === "counterparty_brief").description).toContain("$0.15");
   });
 
