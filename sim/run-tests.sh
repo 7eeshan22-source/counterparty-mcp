@@ -4,5 +4,6 @@
 # uses, so the MCP-level tests (tools/list, tools/call, x402, credits) run too. CI runs the real
 # packages under vitest. Usage: sim/run-tests.sh [bun test args, e.g. a file or -t pattern]
 cd "$(dirname "$0")/.."
-if [ "$#" -eq 0 ]; then set -- test/; fi
+# test/cdp-auth.test.ts signs real JWTs with jose, which has no offline stand-in, so it runs in CI only.
+if [ "$#" -eq 0 ]; then set -- $(ls test/*.test.ts | grep -v cdp-auth); fi
 exec "${BUN:-/root/.bun/bin/bun}" test --preload ./sim/stubs-mcp.ts "$@"
