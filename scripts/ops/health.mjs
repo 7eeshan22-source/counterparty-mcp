@@ -45,11 +45,11 @@ await t("MCP protocol", "initialize", async () => {
   const r = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "smoke", version: "1" } });
   must(r.json?.result?.serverInfo?.name === "counterparty-mcp", r.text.slice(0, 120)); return `server ${r.json.result.serverInfo.version}, protocol ${r.json.result.protocolVersion}`;
 });
-await t("MCP protocol", "tools/list returns all 6 tools with input schemas", async () => {
+await t("MCP protocol", "tools/list returns all 7 tools with input schemas", async () => {
   const tools = (await rpc("tools/list", {})).json.result.tools;
   const names = tools.map((x) => x.name).sort().join(",");
-  must(names === "counterparty_brief,financial_snapshot,lei_lookup,resolve_company,screen_sanctions,sec_filings", names);
-  must(tools.every((x) => x.inputSchema?.type === "object"), "schema missing"); return "6 tools";
+  must(names === "counterparty_brief,financial_snapshot,lei_lookup,resolve_company,screen_sanctions,screen_sanctions_batch,sec_filings", names);
+  must(tools.every((x) => x.inputSchema?.type === "object"), "schema missing"); return "7 tools";
 });
 await t("MCP protocol", "Unknown tool is rejected", async () => { const r = await call("delete_everything", {}); must(r.json?.error || r.json?.result?.isError, r.text.slice(0, 120)); return "rejected"; });
 await t("MCP protocol", "Malformed JSON is rejected", async () => { const r = await rpc(null, null, { raw: "{not json" }); must(r.status >= 400 || r.json?.error, `status ${r.status}`); return `HTTP ${r.status}`; });

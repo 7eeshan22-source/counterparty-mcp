@@ -162,6 +162,7 @@ export function parsePaymentPayload(raw: unknown): PaymentPayload | null {
   const auth = p?.payload?.authorization;
   if (p.x402Version !== X402_VERSION) return null;
   if (!p.accepted || typeof p.accepted !== "object") return null;
+  for (const k of ["scheme", "network", "amount", "asset", "payTo"]) if (typeof p.accepted[k] !== "string") return null;
   if (typeof p?.payload?.signature !== "string" || !HEX_SIG.test(p.payload.signature)) return null;
   if (!auth || !HEX_ADDR.test(auth.from) || !HEX_ADDR.test(auth.to) || !HEX_NONCE.test(auth.nonce)) return null;
   for (const k of ["value", "validAfter", "validBefore"]) {
