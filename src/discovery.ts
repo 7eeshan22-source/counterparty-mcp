@@ -273,10 +273,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
 pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}pre{background:var(--card);padding:14px;border-radius:8px;overflow:auto}
 a{color:var(--accent)}ul{padding-left:20px}small{color:var(--muted)}
+.cta{background:var(--card);border-radius:12px;padding:14px 18px}.cta a{text-decoration:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}${opts.credits ? BUY_CSS : ""}
 </style></head><body><main>
 <header><img src="/icon.png" alt=""><div><h1>Counterparty MCP</h1><small>Remote MCP server · Streamable HTTP · x402 payments on ${esc(chain)}</small></div></header>
 <p class="lead">Before your agent pays, onboards or signs with a company, check it. Sanctions, SEC red flags, financials and LEI status from official public data, paid per call${opts.credits ? ": in USDC with no account, or from prepaid credit bought with a card or PayPal" : " in USDC. No account or API key"}.</p>
+<p class="cta"><a href="/check"><b>Check a company in your browser →</b></a> Free sanctions screen, full brief for $${PRICES.counterparty_brief.usd.toFixed(2)}.</p>
 <h2>Tools and prices</h2>
 <table><thead><tr><th>Tool</th><th>Price</th><th>What it returns</th></tr></thead><tbody>
 ${rows}
