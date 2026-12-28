@@ -42,3 +42,19 @@ Finance, Compliance, Business intelligence, Data. Tags: sanctions, ofac, kyb, du
 
 ## Product Hunt / Show HN title
 Show HN: A $0.15 counterparty check any AI agent can pay for per call (MCP + x402)
+
+## Where else to list (found 2026-12-28, verify each site's current instructions first)
+
+- **Official MCP Registry**: `server.json` in this repo is already in the registry format. Publish it with the `mcp-publisher` CLI (needs the owner's GitHub login, so the owner runs it).
+- **paidmcp/directory** (GitHub): fork, add one object to `directory.json` with `listingType: "live"`, open a PR. Use the one-liner and tags above.
+- **x402-list / 402MCP catalogs**: catalogs of paid x402 endpoints. Submit the endpoint URL and `/pricing.json`.
+- **AgentShare Registry**: says listing is free, review 24-48 h. Unverified, read their terms before paying anything.
+
+## Positioning against other x402 compliance APIs
+
+Strale (250+ capabilities, 27 countries, OFAC/EU/UN lists), GoCreative (OFAC SDN, GLEIF) and SanctionsAI sell similar checks. Ours is narrower: US-focused, one `counterparty_brief` call with an evidence link per flag, and a free `/check` page for people. Lead with "one call, every flag has a source link", not breadth.
+
+## Draft: listing request (owner to send)
+
+> Title: Add Counterparty MCP (x402, pay-per-call counterparty checks)
+> Counterparty MCP is a remote MCP server for AI agents: OFAC SDN sanctions screening, SEC red-flag filings, XBRL financials and GLEIF LEI checks, from $0.01 per call in USDC on Base via x402, no account needed. Endpoint: https://counterparty-mcp.7eeshan.workers.dev/mcp. Pricing: /pricing.json. Docs: /llms.txt. Source: https://github.com/7eeeshan/counterparty-mcp
