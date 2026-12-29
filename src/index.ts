@@ -5,6 +5,7 @@ import type { Env } from "./env";
 import { buildServer, httpChallenge, type RequestCtx } from "./mcp";
 import { PRICES, type ToolName } from "./pricing";
 import { meter } from "./metering";
+import { checkHtml } from "./checkPage";
 import { landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
 import { ICON_PNG_BASE64 } from "./icon";
 import { sha256Hex } from "./payments/paywall";
@@ -196,6 +197,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
             return new Response(landingHtml(base, env.X402_NETWORK, extraNetworks(env), { credits: paypalEnabled(env), trialPerDay: Number(env.FREE_TRIAL_CALLS_PER_DAY || 0) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
           }
           return Response.redirect(`${base}/llms.txt`, 302);
+        case "/check":
+          return new Response(checkHtml(base, { credits: paypalEnabled(env) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
         case "/v1/topup":
           // Card / PayPal prepaid credit. Money only comes in: these routes create and capture orders.
           if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST", ...CORS });

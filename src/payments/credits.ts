@@ -285,7 +285,7 @@ a{color:var(--accent)}small{color:var(--muted)}#keybox{display:none}
 <pre id="cfg"></pre>
 <p><small>Or send <code>Authorization: Bearer &lt;key&gt;</code> on <code>/mcp</code> or <code>/x402/&lt;tool&gt;</code>. Each successful call takes its listed price from the credit. Failed calls are free.</small></p>
 </div>
-<p><a href="/">Back to Counterparty MCP</a></p>
+<p><a href="/check"><b>Check a company now →</b></a> · <a href="/">Back to Counterparty MCP</a></p>
 <script>
 (function(){
   var hint=${hint}, key=null;

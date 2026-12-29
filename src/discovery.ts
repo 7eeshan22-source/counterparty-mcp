@@ -434,7 +434,7 @@ export function landingHtml(baseUrl: string, network: string, extras: string[] =
 <ul><li><a href="#try">Try it</a></li><li><a href="#tools">Tools</a></li><li><a href="#connect">Connect</a></li><li><a href="#pay">Pricing</a></li><li><a href="/llms-full.txt">Docs</a></li></ul></nav>
 <h1>Check a company before your agent pays it.</h1>
 <p class="lead">Sanctions screening with a clear decision and the reason behind every match, batch checks for supplier lists, SEC red flags, financials and LEI ownership. Official public data, paid per call${opts.credits ? " in USDC or from card/PayPal credit" : " in USDC"}. No signup.</p>
-<div class="cta"><a class="btn primary" href="#try">Try it free</a><a class="btn ghost" href="#connect">Connect in one minute</a></div>
+<div class="cta"><a class="btn primary" href="/check">Check a company in your browser</a><a class="btn ghost" href="#try">Try it free</a><a class="btn ghost" href="#connect">Connect in one minute</a></div>
 <ul class="badges" aria-label="Highlights"><li>U.S. Treasury OFAC SDN + non-SDN lists</li><li>SEC EDGAR &amp; GLEIF</li><li>From $0.01 a call</li><li>Charged only on success</li><li>Works in Claude, Cursor and any MCP client</li></ul>
 </div></header>
 <main id="main" class="wrap">
