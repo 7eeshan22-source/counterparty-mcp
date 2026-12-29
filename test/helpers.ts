@@ -94,7 +94,7 @@ export function fakeFacilitator(o: { valid?: boolean; settleOk?: boolean } = {})
   return { f, calls };
 }
 
-const fx = (n: string) => readFileSync(fileURLToPath(`${import.meta.url.replace(/helpers\.ts$/, "")}fixtures/${n}`), "utf8");
+export const fx = (n: string) => readFileSync(fileURLToPath(`${import.meta.url.replace(/helpers\.ts$/, "")}fixtures/${n}`), "utf8");
 
 export const TICKERS = {
   "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." },

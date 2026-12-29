@@ -1,22 +1,23 @@
 # Counterparty MCP
 
-> Pay-per-call counterparty due-diligence tools for AI agents: OFAC SDN sanctions screening, SEC EDGAR filings with red-flag 8-K detection, XBRL annual financials, GLEIF LEI records, and a one-call counterparty brief. No account or API key: paid tools settle per call in USDC via x402.
+> Pay-per-call counterparty due-diligence tools for AI agents: OFAC SDN and non-SDN sanctions screening (one name or a list of up to 25, with an explained clear / review / likely_match decision), SEC EDGAR filings with red-flag 8-K detection, XBRL annual financials, GLEIF LEI records, and a one-call counterparty brief (JSON or a ready-to-share Markdown report). No account or API key: paid tools settle per call in USDC via x402.
 
 - MCP endpoint (Streamable HTTP, stateless): https://counterparty-mcp.7eeshan.workers.dev/mcp
-- Payment: x402 v2 MCP transport, scheme "exact", USDC on eip155:8453. Unpaid calls to paid tools return isError=true with a PaymentRequired object; retry with params._meta["x402/payment"].
+- Payment: x402 v2 MCP transport, scheme "exact", USDC on eip155:8453 (the PaymentRequired accepts[] lists one option per network; pay on any one). Unpaid calls to paid tools return isError=true with a PaymentRequired object; retry with params._meta["x402/payment"].
 - Idempotent: retrying the same tool + arguments with the same signed payment returns the original result and does not charge again.
 - You are only charged when the tool succeeds. Upstream errors return isError without settlement.
-- Data sources: U.S. Treasury OFAC SDN list, SEC EDGAR APIs, GLEIF LEI API (all public, official).
+- Data sources: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, SEC EDGAR APIs, GLEIF LEI API (all public, official).
 - Not legal advice; potential matches must be confirmed against the cited source.
 
 ## Tools
 
 - [resolve_company](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#resolve_company): free. Find SEC-registered companies by name, ticker or CIK. Returns CIK, ticker, name, match score.
 - [lei_lookup](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#lei_lookup): $0.01. GLEIF LEI record by LEI code or legal name: registration status (lapsed?), jurisdiction, legal address, direct and ultimate parent. Works for non-US entities.
-- [screen_sanctions](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#screen_sanctions): $0.02. Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN list. Returns scored potential matches, sanctions programs and Treasury source links.
+- [screen_sanctions](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#screen_sanctions): $0.02. Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists. Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and Treasury source links. Pass previous_hit_ids to re-screen and get a change summary.
 - [sec_filings](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#sec_filings): $0.02. Company profile plus recent EDGAR filings with 8-K items decoded and red flags marked (bankruptcy, auditor change, restatement, delisting notice, cyber incident, change in control).
 - [financial_snapshot](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#financial_snapshot): $0.03. Latest annual revenue, net income, assets, liabilities, equity, cash, debt, operating cash flow from XBRL, plus current ratio, leverage, net margin.
-- [counterparty_brief](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#counterparty_brief): $0.15. One-call due-diligence brief: resolve + SEC profile + red-flag 8-Ks + filing timeliness + financial ratios + OFAC screening of current and former names + LEI status, with risk flags and evidence links.
+- [counterparty_brief](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#counterparty_brief): $0.15. One-call due-diligence brief: resolve + SEC profile + red-flag 8-Ks + filing timeliness + financial ratios + OFAC screening of current and former names + LEI status, with risk flags and evidence links. format "report" adds a Markdown report ready to paste into a doc or print to PDF.
+- [screen_sanctions_batch](https://counterparty-mcp.7eeshan.workers.dev/llms-full.txt#screen_sanctions_batch): $0.20. Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.
 
 ## Docs
 

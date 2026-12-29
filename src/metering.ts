@@ -27,7 +27,11 @@ export function errCode(r: { isError?: boolean; content?: unknown }): string | u
 const pending = new Map<string, number>();
 export const STATS_PREFIX = "stats:";
 
-/** Adds this isolate's pending counts into the day's KV aggregate. Best effort: analytics only. */
+/**
+ * Adds this isolate's pending counts into the day's KV aggregate. Best effort: analytics only.
+ * Counts whose write failed (KV refuses a second write to the same key within a second, which
+ * happens whenever two requests finish in the same second) go back into the queue for the next flush.
+ */
 export async function flushStats(env: Env, now = Date.now()): Promise<void> {
   if (pending.size === 0) return;
   const batch = new Map(pending);
@@ -38,7 +42,8 @@ export async function flushStats(env: Env, now = Date.now()): Promise<void> {
     for (const [k, n] of batch) cur[k] = (cur[k] ?? 0) + n;
     await env.LEDGER.put(key, JSON.stringify({ counts: cur, updated: new Date(now).toISOString() }), { expirationTtl: 120 * 24 * 3600 });
   } catch {
-    // concurrent writes or KV hiccups may drop a few counts; never fail a request over analytics
+    // never fail a request over analytics; keep the counts for the next flush
+    for (const [k, n] of batch) pending.set(k, (pending.get(k) ?? 0) + n);
   }
 }
 

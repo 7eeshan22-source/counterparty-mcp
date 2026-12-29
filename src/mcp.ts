@@ -6,6 +6,8 @@ import { PRICES, type ToolName } from "./pricing";
 import { runPaid, stableStringify } from "./payments/paywall";
 import type { FacilitatorClient } from "./payments/x402";
 import { screen } from "./data/ofac";
+import { BATCH_MAX_NAMES, decide, screenBatch, screenName } from "./data/screening";
+import { briefMarkdown } from "./report";
 import { filings, financialSnapshot, resolveCompany, type SecDeps } from "./data/sec";
 import { leiByCode, leiSearch, parents } from "./data/gleif";
 import { UpstreamError } from "./data/http";
@@ -65,7 +67,8 @@ export function httpChallenge(env: Env, tool: ToolName, error: string): PaymentR
 function build(env: Env, rc: RequestCtx) {
   const server = new McpServer(SERVER_INFO, {
     instructions:
-      "Counterparty due-diligence tools for agents: resolve a company, screen names against the U.S. OFAC SDN sanctions list, " +
+      "Counterparty due-diligence tools for agents: resolve a company, screen names (one, or a list of up to 25) against the U.S. OFAC SDN and " +
+      "non-SDN sanctions lists with an explained clear/review/likely_match decision, " +
       "pull SEC EDGAR filings and red-flag 8-K events, get annual financials from XBRL, and look up GLEIF LEI records. " +
       "Start with the free resolve_company tool. Paid tools follow the x402 MCP transport: an unpaid call returns isError with " +
       "x402 PaymentRequired; retry with _meta['x402/payment']. Retrying with the same payment and same arguments returns the " +
@@ -126,17 +129,37 @@ function build(env: Env, rc: RequestCtx) {
     "screen_sanctions",
     {
       title: "Screen against OFAC SDN",
-      description: `Fuzzy-screen a person or organization name (including known aliases) against the U.S. Treasury OFAC SDN list. Returns scored potential matches with programs and source links. ${price("screen_sanctions")}`,
+      description: `Fuzzy-screen a person or organization name (including known aliases) against the U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists. Returns a decision (clear, review or likely_match) with a recommended action, and scored potential matches, each explained (shared and differing name words, strength) with programs and source links. Pass previous_hit_ids from an earlier screening to get a change summary (new matches, delisted ones). ${price("screen_sanctions")}`,
       inputSchema: {
         name: z.string().min(2).max(200),
+        type: z.enum(["entity", "individual", "any"]).optional().describe("Restrict to entities or individuals (default any)"),
+        threshold: z.number().min(0.8).max(1).optional().describe("Match score threshold 0.80-1.00 (default 0.88)"),
+        previous_hit_ids: z.array(z.string().max(20)).max(50).optional().describe("sdn_id values returned by an earlier screening of this name; the result then includes a change summary"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    paid("screen_sanctions", "OFAC SDN screening", async ({ name, type, threshold, previous_hit_ids }) => {
+      const r = await screenName(name, { type: type ?? "any", threshold, fetchImpl: rc.fetchImpl, kv: env.LEDGER, previousHitIds: previous_hit_ids });
+      return ok({ ...r, disclaimer: DISCLAIMER });
+    }),
+  );
+
+  reg(
+    "screen_sanctions_batch",
+    {
+      title: "Batch sanctions screening",
+      description: `Screen a list of up to ${BATCH_MAX_NAMES} person or organization names (suppliers, customers, payees) against the U.S. OFAC SDN and Consolidated (non-SDN) lists in one call. Returns an overall decision, counts (clear / review / likely_match) and, per name, a decision with its top explained matches; names needing attention come first. Duplicates are screened once. ${price("screen_sanctions_batch")}`,
+      inputSchema: {
+        names: z.array(z.string().min(2).max(200)).min(1).max(BATCH_MAX_NAMES).describe(`1-${BATCH_MAX_NAMES} names to screen`),
         type: z.enum(["entity", "individual", "any"]).optional().describe("Restrict to entities or individuals (default any)"),
         threshold: z.number().min(0.8).max(1).optional().describe("Match score threshold 0.80-1.00 (default 0.88)"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    paid("screen_sanctions", "OFAC SDN screening", async ({ name, type, threshold }) => {
-      const r = await screen(name, { type: type ?? "any", threshold, fetchImpl: rc.fetchImpl, kv: env.LEDGER });
-      return ok({ query: name, potential_match: r.hits.length > 0, ...r, disclaimer: DISCLAIMER });
+    paid("screen_sanctions_batch", "Batch OFAC screening", async ({ names, type, threshold }) => {
+      const r = await screenBatch(names, { type: type ?? "any", threshold, fetchImpl: rc.fetchImpl, kv: env.LEDGER });
+      if (!r.summary.screened) return fail("invalid_arguments", "Provide at least one name of 2+ characters. You have not been charged.");
+      return ok({ ...r, disclaimer: DISCLAIMER });
     }),
   );
 
@@ -211,10 +234,12 @@ function build(env: Env, rc: RequestCtx) {
       description: `One call that resolves a company and returns: SEC profile, recent red-flag 8-K events, filing timeliness, annual financials and ratios, OFAC SDN screening of the name and former names, GLEIF LEI status and parents, and a list of risk flags with evidence links. ${price("counterparty_brief")}`,
       inputSchema: {
         query: z.string().min(1).max(200).describe("Company name, ticker or CIK"),
+        format: z.enum(["json", "report"]).optional().describe("report adds report_markdown: the brief as a Markdown report ready to paste into a doc or print to PDF (default json)"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    paid("counterparty_brief", "Counterparty due-diligence brief", async ({ query }) => {
+    paid("counterparty_brief", "Counterparty due-diligence brief", async ({ query, format }) => {
+      const out = (b: Record<string, unknown>) => ok(format === "report" ? { ...b, report_markdown: briefMarkdown(b) } : b);
       const candidates = await resolveCompany(query, sec, 3);
       const top = candidates[0];
       if (!top) {
@@ -225,7 +250,7 @@ function build(env: Env, rc: RequestCtx) {
           { severity: "info", flag: "not_sec_registered", evidence: "No match in SEC company_tickers.json" },
           ...(lei[0]?.lapsed ? [{ severity: "medium", flag: "lei_lapsed", evidence: lei[0].source }] : []),
         ];
-        return ok({ query, resolved: null, sanctions, lei_candidates: lei, risk_flags: flags, disclaimer: DISCLAIMER });
+        return out({ query, resolved: null, sanctions: { ...sanctions, ...decide(sanctions.hits) }, lei_candidates: lei, risk_flags: flags, generated_at: new Date().toISOString(), disclaimer: DISCLAIMER });
       }
       const [f, fin, lei] = await Promise.all([
         filings(top.cik, sec, { limit: 40 }),
@@ -253,14 +278,14 @@ function build(env: Env, rc: RequestCtx) {
       const leiTop = lei.find((x) => x.match_score >= 0.9);
       if (leiTop?.lapsed) flags.push({ severity: "low", flag: "lei_lapsed", evidence: leiTop.source });
 
-      return ok({
+      return out({
         query,
         resolved: top,
         profile: f.company,
         last_periodic_report: f.last_periodic_report,
         recent_filings: f.filings.slice(0, 10),
         financials: fin,
-        sanctions: { names_screened: names, potential_match: hits.length > 0, hits: hits.slice(0, 5) },
+        sanctions: { names_screened: names, potential_match: hits.length > 0, ...decide(hits), lists_screened: screens[0]?.lists_screened, hits: hits.slice(0, 5) },
         lei: leiTop ?? null,
         risk_flags: flags,
         risk_level: flags.some((x) => x.severity === "high") ? "high" : flags.some((x) => x.severity === "medium") ? "elevated" : "low",

@@ -6,10 +6,11 @@ Pay-per-call counterparty due-diligence tools for AI agents, served as a statele
 | --- | --- | --- |
 | `resolve_company` | free | Name, ticker or CIK to SEC CIK candidates |
 | `lei_lookup` | $0.01 | GLEIF LEI status, jurisdiction, address, direct and ultimate parent |
-| `screen_sanctions` | $0.02 | Fuzzy OFAC SDN matches (aliases included), programs, Treasury links |
+| `screen_sanctions` | $0.02 | OFAC SDN + non-SDN matches (aliases included) with a clear / review / likely_match decision, a plain-English reason per match, and a change summary when re-screening (`previous_hit_ids`) |
+| `screen_sanctions_batch` | $0.20 | Up to 25 names in one call: overall decision, counts, per-name decisions with explained top matches |
 | `sec_filings` | $0.02 | Company profile and recent filings, with 8-K items decoded and red flags marked |
 | `financial_snapshot` | $0.03 | Latest annual XBRL financials and ratios |
-| `counterparty_brief` | $0.15 | Everything above in one call, with risk flags and evidence links |
+| `counterparty_brief` | $0.15 | Everything above in one call, with risk flags and evidence links; `format: "report"` adds a Markdown report to paste into a doc or print to PDF |
 
 Prices live in `src/pricing.ts`, the single source of truth that also generates `llms.txt` and `pricing.json`. Basic tools allow `FREE_TRIAL_CALLS_PER_DAY` unpaid calls per client per day.
 
@@ -231,13 +232,15 @@ src/mcp.ts              Tool definitions (Zod schemas) wired through the paywall
 src/payments/x402.ts    x402 v2 types, requirements, precheck, facilitator client
 src/payments/cdp-auth.ts Per-request JWT for the Coinbase CDP facilitator
 src/payments/paywall.ts Verify → execute → settle, idempotency ledger, trial, spend cap
-src/data/*.ts           OFAC SDN parser + matcher, SEC EDGAR, GLEIF
+src/data/*.ts           OFAC SDN + non-SDN parser, matcher with match explanations, screening decisions and batch (screening.ts), SEC EDGAR, GLEIF
+src/report.ts           counterparty_brief as a Markdown report
 src/discovery.ts        llms.txt, pricing.json, server.json generators
 test/                   Vitest suite with fixtures and a fake facilitator
+sim/                    Five-year simulator; sim/run-tests.sh runs the suite offline (no node_modules)
 ```
 
 ## Known limits
 
 - Unit tests use fixtures built from the documented SEC, OFAC and GLEIF formats. The live deployment calls the real sources.
-- Sanctions coverage is OFAC SDN only. The EU, UK and UN lists are free to add; OpenSanctions needs a commercial license.
+- Sanctions coverage is OFAC: the SDN list plus the Consolidated (non-SDN) lists (SSI, FSE, NS-MBS, CAPTA, NS-PLC, NS-CMIC), loaded by `npm run seed:ofac`. If the non-SDN files can't be fetched, the SDN index is still stored and each result's `lists_screened` says what was covered. The EU, UK and UN lists are free to add; OpenSanctions needs a commercial license.
 - Financials and filings cover SEC registrants only. For other companies, the brief still runs sanctions and LEI checks.

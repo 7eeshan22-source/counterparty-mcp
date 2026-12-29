@@ -130,6 +130,31 @@ function plainError(message: string, code: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: code, message }) }] };
 }
 
+/** Runs the tool; an exception becomes an uncharged tool error, the same on every path. */
+async function safeExec(tool: ToolName, exec: () => Promise<CallToolResult>): Promise<CallToolResult> {
+  try {
+    return await exec();
+  } catch (e) {
+    console.error(JSON.stringify({ evt: "tool_error", tool, err: String(e) }));
+    return plainError("The tool failed. You have not been charged.", "tool_failed");
+  }
+}
+
+/**
+ * KV writes can fail (Workers KV allows one write per second to a key and answers 429 beyond it).
+ * Bookkeeping writes use this and report whether they landed, so a refused write never turns into
+ * an exception halfway through a call.
+ */
+async function tryWrite(what: string, write: () => Promise<void>): Promise<boolean> {
+  try {
+    await write();
+    return true;
+  } catch (e) {
+    console.error(JSON.stringify({ evt: "kv_write_failed", what, err: String(e) }));
+    return false;
+  }
+}
+
 export async function runPaid(ctx: PaidCallContext, exec: () => Promise<CallToolResult>): Promise<CallToolResult> {
   const { env, tool } = ctx;
   const meter: typeof meterUsage = ctx.probe ? () => {} : meterUsage;
@@ -137,7 +162,7 @@ export async function runPaid(ctx: PaidCallContext, exec: () => Promise<CallTool
   const price = PRICES[tool];
 
   if (price.usd === 0) {
-    const r = await exec();
+    const r = await safeExec(tool, exec);
     meter(env, { tool, outcome: r.isError ? "error" : "free", usd: 0, payer: ctx.clientIp, code: errCode(r) });
     return r;
   }
@@ -156,10 +181,22 @@ export async function runPaid(ctx: PaidCallContext, exec: () => Promise<CallTool
     const trialLimit = Number(env.FREE_TRIAL_CALLS_PER_DAY || 0);
     if (price.trialEligible && trialLimit > 0 && !ctx.noTrial) {
       const key = `trial:${day(now)}:${ctx.clientIp}`;
-      const used = Number((await env.LEDGER.get(key)) ?? 0);
+      // Count the call before running it. KV refuses a second write to a key within a second, so a
+      // refused write is tried once more after that; if the count still can't be saved, no free call.
+      // (KV has no atomic increment: separate requests that read the count at the same moment race;
+      // the write limit means only one of their writes lands, and the others re-read or give up.)
+      let used = trialLimit;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const n = Number((await env.LEDGER.get(key)) ?? 0);
+        if (!(n < trialLimit)) break;
+        if (await tryWrite("trial", () => env.LEDGER.put(key, String(n + 1), { expirationTtl: 2 * 24 * 3600 }))) {
+          used = n;
+          break;
+        }
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 1100));
+      }
       if (used < trialLimit) {
-        await env.LEDGER.put(key, String(used + 1), { expirationTtl: 2 * 24 * 3600 });
-        const r = await exec();
+        const r = await safeExec(tool, exec);
         meter(env, { tool, outcome: r.isError ? "error" : "trial", usd: 0, payer: ctx.clientIp, code: errCode(r) });
         return { ...r, _meta: { ...(r._meta ?? {}), "trial/remaining-today": trialLimit - used - 1 } };
       }
@@ -220,19 +257,22 @@ export async function runPaid(ctx: PaidCallContext, exec: () => Promise<CallTool
   }
 
   const pending: LedgerEntry = { status: "pending", tool, argsHash, createdAt: now, payer };
-  await env.LEDGER.put(ledgerKey, JSON.stringify(pending), { expirationTtl: LEDGER_TTL_PENDING });
+  // A refused write here means another request wrote this payment's entry a moment ago (a duplicate).
+  if (!(await tryWrite("pay_pending", () => env.LEDGER.put(ledgerKey, JSON.stringify(pending), { expirationTtl: LEDGER_TTL_PENDING })))) {
+    return plainError("This payment is already being processed. Retry the same call in a few seconds.", "payment_in_progress");
+  }
+  // Removes our pending entry, but never a settled one a simultaneous duplicate of this payment stored.
+  const dropPending = async () => {
+    const cur = await env.LEDGER.get<LedgerEntry>(ledgerKey, "json").catch(() => null);
+    if (cur?.status === "settled") return;
+    await tryWrite("pay_delete", () => env.LEDGER.delete(ledgerKey));
+  };
 
   // ---- Execute ---------------------------------------------------------------------
-  let result: CallToolResult;
-  try {
-    result = await exec();
-  } catch (e) {
-    console.error(JSON.stringify({ evt: "tool_error", tool, err: String(e) }));
-    result = plainError("The tool failed. You have not been charged.", "tool_failed");
-  }
+  const result = await safeExec(tool, exec);
   if (result.isError) {
     // Never settle for a failed call: the signed authorization simply expires unused.
-    await env.LEDGER.delete(ledgerKey);
+    await dropPending();
     meter(env, { tool, outcome: "error", usd: 0, payer, code: errCode(result) });
     return result;
   }
@@ -246,7 +286,7 @@ export async function runPaid(ctx: PaidCallContext, exec: () => Promise<CallTool
     settle = { success: false, errorReason: "facilitator_unavailable", transaction: "", network: requirements.network };
   }
   if (!settle.success) {
-    await env.LEDGER.delete(ledgerKey);
+    await dropPending();
     meter(env, { tool, outcome: "settle_failed", usd: 0, payer });
     return paymentError(ctx, `Settlement failed: ${settle.errorReason ?? "unknown"}`);
   }
@@ -263,12 +303,15 @@ export async function runPaid(ctx: PaidCallContext, exec: () => Promise<CallTool
       },
     },
   };
-  await env.LEDGER.put(
-    ledgerKey,
-    JSON.stringify({ ...pending, status: "settled", result: paid, transaction: settle.transaction } satisfies LedgerEntry),
-    { expirationTtl: LEDGER_TTL_SETTLED },
-  );
-  await env.LEDGER.put(spendKey, String(spentMicros + priceMicros), { expirationTtl: 2 * 24 * 3600 });
+  // The money has moved: from here on nothing may stop the buyer getting the result.
+  const settledEntry = JSON.stringify({ ...pending, status: "settled", result: paid, transaction: settle.transaction } satisfies LedgerEntry);
+  const storeSettled = () => env.LEDGER.put(ledgerKey, settledEntry, { expirationTtl: LEDGER_TTL_SETTLED });
+  // The pending write was moments ago; if KV refuses the overwrite, wait out its one-write-per-second limit once.
+  if (!(await tryWrite("pay_settled", storeSettled))) {
+    await new Promise((r) => setTimeout(r, 1100));
+    await tryWrite("pay_settled_retry", storeSettled);
+  }
+  await tryWrite("spend", () => env.LEDGER.put(spendKey, String(spentMicros + priceMicros), { expirationTtl: 2 * 24 * 3600 }));
   meter(env, { tool, outcome: "paid", usd: price.usd, payer, tx: settle.transaction });
   return paid;
 }

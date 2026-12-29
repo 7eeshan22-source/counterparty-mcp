@@ -75,6 +75,7 @@ export const EXAMPLES: Record<string, Record<string, unknown>> = {
   financial_snapshot: { cik: "320193" },
   lei_lookup: { name: "Apple Inc" },
   counterparty_brief: { query: "AAPL" },
+  screen_sanctions_batch: { names: ["Rosneft", "Acme Trading LLC"] },
 };
 
 /**
@@ -82,7 +83,7 @@ export const EXAMPLES: Record<string, Record<string, unknown>> = {
  * (x402-fetch, x402-axios, agent wallets) that speak HTTP 402 rather than the MCP transport.
  */
 export function httpBazaarExtension(d: { queryParamsSchema: Record<string, unknown>; example: Record<string, unknown> }) {
-  const queryParams = Object.fromEntries(Object.entries(d.example).map(([k, v]) => [k, String(v)]));
+  const queryParams = Object.fromEntries(Object.entries(d.example).map(([k, v]) => [k, Array.isArray(v) ? v.join("|") : String(v)]));
   return {
     info: { input: { type: "http", method: "GET", queryParams }, output: { type: "json" } },
     schema: {

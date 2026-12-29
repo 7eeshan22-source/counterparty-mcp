@@ -68,3 +68,57 @@ export function scoreNormalized(q: string, c: string): number {
   const jacc = inter / new Set([...qt, ...ct]).size;
   return Math.max(jwSorted * 0.85 + jacc * 0.15, jaroWinkler(q, c) * 0.9);
 }
+
+export interface MatchExplanation {
+  /** exact: same text; normalized: same once case, punctuation and legal suffixes are ignored; reordered: same words in another order; partial: some words shared; fuzzy: similar spelling only. */
+  method: "exact" | "normalized" | "reordered" | "partial" | "fuzzy";
+  /** Name words (after normalizing) found in both the query and the listed name. */
+  shared_words: string[];
+  /** Words in the query that the listed name lacks. */
+  query_only_words: string[];
+  /** Words in the listed name that the query lacks. */
+  listed_only_words: string[];
+  /** How strong the match is on its own: strong >= 0.97, moderate >= 0.92, weak below. */
+  strength: "strong" | "moderate" | "weak";
+  /** One plain-English sentence a reviewer can act on. */
+  summary: string;
+}
+
+/** Explains a match between the screened name and the listed name it matched (what a reviewer needs to clear or escalate it). */
+export function explainMatch(query: string, listed: string, score: number): MatchExplanation {
+  const q = normalizeName(query);
+  const c = normalizeName(listed);
+  const qt = q ? q.split(" ") : [];
+  const ct = c ? c.split(" ") : [];
+  const cs = new Set(ct);
+  const qs = new Set(qt);
+  const shared = [...new Set(qt.filter((t) => cs.has(t)))];
+  const queryOnly = [...new Set(qt.filter((t) => !cs.has(t)))];
+  const listedOnly = [...new Set(ct.filter((t) => !qs.has(t)))];
+  const method: MatchExplanation["method"] =
+    query.trim().toUpperCase() === listed.trim().toUpperCase()
+      ? "exact"
+      : q === c
+        ? "normalized"
+        : !queryOnly.length && !listedOnly.length
+          ? "reordered"
+          : shared.length
+            ? "partial"
+            : "fuzzy";
+  const strength = score >= 0.97 ? "strong" : score >= 0.92 ? "moderate" : "weak";
+  const pct = Math.round(score * 100);
+  const summary =
+    method === "exact"
+      ? `Exact match with the listed name "${listed}".`
+      : method === "normalized"
+        ? `Same name as "${listed}" once case, punctuation and legal suffixes (Inc, LLC, PJSC...) are ignored.`
+        : method === "reordered"
+          ? `Same words as "${listed}" in a different order (common for personal names).`
+          : method === "partial"
+            ? `${pct}% similar to "${listed}": shares ${shared.join(", ")}` +
+              (queryOnly.length ? `; your name also has ${queryOnly.join(", ")}` : "") +
+              (listedOnly.length ? `; the listed name also has ${listedOnly.join(", ")}` : "") +
+              ". Check identifiers (address, registration number, date of birth) before treating it as a match."
+            : `${pct}% similar spelling to "${listed}" with no word in common; likely a false positive unless other details agree.`;
+  return { method, shared_words: shared, query_only_words: queryOnly, listed_only_words: listedOnly, strength, summary };
+}

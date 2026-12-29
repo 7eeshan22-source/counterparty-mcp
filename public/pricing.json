@@ -5,7 +5,8 @@
     "version": 2,
     "scheme": "exact",
     "asset": "USDC",
-    "network": "eip155:8453"
+    "network": "eip155:8453",
+    "also_accepted": []
   },
   "free_trial": "A few trial calls per day per client on basic tools (no wallet needed).",
   "tools": {
@@ -31,6 +32,10 @@
     },
     "counterparty_brief": {
       "usd": 0.15,
+      "tier": "premium"
+    },
+    "screen_sanctions_batch": {
+      "usd": 0.2,
       "tier": "premium"
     }
   },

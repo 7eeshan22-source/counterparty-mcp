@@ -6,6 +6,7 @@
 export type ToolName =
   | "resolve_company"
   | "screen_sanctions"
+  | "screen_sanctions_batch"
   | "sec_filings"
   | "financial_snapshot"
   | "lei_lookup"
@@ -24,6 +25,8 @@ export const PRICES: Record<ToolName, ToolPrice> = {
   sec_filings: { usd: 0.02, tier: "basic", trialEligible: true },
   financial_snapshot: { usd: 0.03, tier: "basic", trialEligible: true },
   counterparty_brief: { usd: 0.15, tier: "premium", trialEligible: false },
+  // Up to 25 names per call: $0.008 a name, against $0.02 for one screen_sanctions call.
+  screen_sanctions_batch: { usd: 0.2, tier: "premium", trialEligible: false },
 };
 
 export function toAtomic(usd: number, decimals = 6): string {
