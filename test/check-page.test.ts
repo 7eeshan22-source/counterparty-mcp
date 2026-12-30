@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkHtml } from "../src/checkPage";
 
 const html = checkHtml("https://example.test", { credits: true });
-const script = html.split("<script>")[1].split("</script>")[0];
+const script: string = html.split("<script>")[1]?.split("</script>")[0] ?? "";
 
 describe("/check page", () => {
   it("keeps the escapes inside the script's own strings", () => {
