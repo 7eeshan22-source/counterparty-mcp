@@ -68,7 +68,7 @@ export function checkHtml(baseUrl: string, opts: { credits?: boolean } = {}): st
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Free OFAC sanctions check for a company or person · Counterparty MCP</title>
 <meta name="description" content="Free OFAC sanctions screen for any company or person, plus a full due-diligence brief (SEC red flags, financials, LEI) for $${price}.">
-${pageMeta(base, "/check", "Free OFAC sanctions check for a company or person", "Type a name and see whether it is on the U.S. sanctions lists, with the reason for each match.")}
+${pageMeta(baseUrl, "/check", "Free OFAC sanctions check for a company or person", "Type a name and see whether it is on the U.S. sanctions lists, with the reason for each match.")}
 <link rel="icon" href="/icon.png">
 <style>
 :root{color-scheme:light dark;--fg:#14213d;--muted:#5c677d;--bg:#fff;--card:#f4f6fa;--accent:#0f2b5c;--hi:#b42318;--lo:#067647;--mid:#b54708}
