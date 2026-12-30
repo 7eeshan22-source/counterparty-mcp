@@ -425,6 +425,7 @@ export function landingHtml(baseUrl: string, network: string, extras: string[] =
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Counterparty MCP: sanctions and company checks for AI agents, paid per call</title>
 <meta name="description" content="Check a company before your agent pays it: OFAC sanctions screening with explained decisions, batch screening, SEC red flags, financials and LEI ownership. From $0.01 per call, charged only on success.">
+${pageMeta(baseUrl, "/", "Counterparty MCP: check a company before your agent pays it", "OFAC sanctions screening with a reason for every match, batch checks, SEC red flags, financials and LEI ownership. Paid per call.")}
 <meta name="theme-color" content="#0c1f4a">
 <link rel="icon" href="/icon.png">
 <style>${PAGE_CSS}${opts.credits ? BUY_CSS : ""}</style></head><body>
@@ -496,4 +497,19 @@ ${opts.credits ? buyHtml(baseUrl) : ""}
 <script>${PAGE_JS}</script>
 ${opts.credits ? `<script>${BUY_JS}</script>` : ""}
 </body></html>`;
+}
+
+/** Search engines: the two pages people can use, and nothing that takes calls or payments. */
+export function robotsTxt(base: string): string {
+  return `User-agent: *\nAllow: /\nDisallow: /mcp\nDisallow: /x402\nDisallow: /v1/\n\nSitemap: ${base}/sitemap.xml\n`;
+}
+
+export function sitemapXml(base: string): string {
+  const urls = ["/", "/check"].map((p) => `<url><loc>${base}${p}</loc></url>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
+}
+
+/** Canonical address and link-preview tags, shared by the public pages. */
+export function pageMeta(base: string, path: string, title: string, description: string): string {
+  return `<link rel="canonical" href="${base}${path}"><meta property="og:type" content="website"><meta property="og:site_name" content="Counterparty MCP"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${base}${path}"><meta property="og:image" content="${base}/icon.png"><meta name="twitter:card" content="summary">`;
 }

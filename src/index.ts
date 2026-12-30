@@ -6,7 +6,7 @@ import { buildServer, httpChallenge, type RequestCtx } from "./mcp";
 import { PRICES, type ToolName } from "./pricing";
 import { meter } from "./metering";
 import { checkHtml } from "./checkPage";
-import { landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
+import { robotsTxt, sitemapXml, landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
 import { ICON_PNG_BASE64 } from "./icon";
 import { sha256Hex } from "./payments/paywall";
 import { refreshSdnIndex } from "./data/ofac";
@@ -178,6 +178,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
             200,
             CORS,
           );
+        case "/robots.txt":
+          return new Response(robotsTxt(base), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
+        case "/sitemap.xml":
+          return new Response(sitemapXml(base), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
         case "/llms.txt":
           return new Response(llmsTxt(base, env.X402_NETWORK, extraNetworks(env), { credits: paypalEnabled(env) }), { headers: { "content-type": "text/plain; charset=utf-8", ...CORS } });
         case "/llms-full.txt":

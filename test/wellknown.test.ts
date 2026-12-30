@@ -32,3 +32,18 @@ describe("/.well-known/x402", () => {
     expect(res.headers.get("payment-required")).toBeTruthy();
   });
 });
+
+describe("search engines", () => {
+  it("get a page list, and each public page names its own address", async () => {
+    const env = makeEnv();
+    const get = async (path: string) => (await worker.fetch(new Request(`https://cp.test${path}`, { headers: { accept: "text/html" } }), env, ctx)).text();
+    expect(await get("/robots.txt")).toMatch(/Disallow: \/x402[\s\S]*Sitemap: https?:\/\/.*\/sitemap\.xml/);
+    const map = await get("/sitemap.xml");
+    expect(map.match(/<loc>/g)!.length).toBe(2);
+    for (const path of ["/", "/check"]) {
+      const html = await get(path);
+      expect(html).toMatch(new RegExp(`rel="canonical" href="https?://[^"]+${path}"`));
+      expect(html).toContain('property="og:title"');
+    }
+  });
+});
