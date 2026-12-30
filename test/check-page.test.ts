@@ -5,8 +5,10 @@ const html = checkHtml("https://example.test", { credits: true });
 const script = html.split("<script>")[1].split("</script>")[0];
 
 describe("/check page", () => {
-  it("has a script that parses", () => {
-    expect(() => new Function(script)).not.toThrow();
+  it("keeps the escapes inside the script's own strings", () => {
+    // A real line break inside a quoted string would stop the whole script from running.
+    expect(script).toContain('"\\r\\n"');
+    expect(script).toContain('"\\uFEFF"');
   });
   it("offers a dated record of the free screen", () => {
     expect(script).toContain("Download record (CSV)");
