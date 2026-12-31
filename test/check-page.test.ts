@@ -21,4 +21,9 @@ describe("/check page", () => {
     expect(auto).toContain("Run the full brief for $");
     expect(auto).not.toContain("fetch(");
   });
+  it("shows the price of a list check on its button and never starts it alone", () => {
+    expect(html).toContain("Check the list for $0.20");
+    expect(script.match(/screen_sanctions_batch/g)!.length).toBe(1);
+    expect(script.indexOf("screen_sanctions_batch")).toBeGreaterThan(script.indexOf('lf.addEventListener("submit"'));
+  });
 });

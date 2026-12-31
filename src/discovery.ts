@@ -5,6 +5,7 @@
  */
 import { EXTRA_USDC, acceptedRequirements } from "./payments/x402";
 import type { Env } from "./env";
+import { GUIDES, guideLinks } from "./guides";
 import { PRICES, type ToolName } from "./pricing";
 import { SERVER_INFO } from "./mcp";
 import { TOPUP_AMOUNTS_USD } from "./payments/credits";
@@ -492,7 +493,7 @@ ${opts.credits ? buyHtml(baseUrl) : ""}
 </section>
 </main>
 <footer><div class="wrap">
-<p>Data: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, SEC EDGAR, GLEIF. Results are informational screening, not legal advice; confirm potential matches against the cited source. Rate limit: 60 requests a minute per client.</p>
+<p>Data: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, SEC EDGAR, GLEIF. Results are informational screening, not legal advice; confirm potential matches against the cited source. Guides: ${guideLinks()}. Rate limit: 60 requests a minute per client.</p>
 </div></footer>
 <script>${PAGE_JS}</script>
 ${opts.credits ? `<script>${BUY_JS}</script>` : ""}
@@ -505,7 +506,7 @@ export function robotsTxt(base: string): string {
 }
 
 export function sitemapXml(base: string): string {
-  const urls = ["/", "/check"].map((p) => `<url><loc>${base}${p}</loc></url>`).join("");
+  const urls = ["/", "/check", ...Object.keys(GUIDES)].map((p) => `<url><loc>${base}${p}</loc></url>`).join("");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
 }
 
