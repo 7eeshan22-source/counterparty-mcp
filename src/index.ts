@@ -6,6 +6,7 @@ import { buildServer, httpChallenge, type RequestCtx } from "./mcp";
 import { PRICES, type ToolName } from "./pricing";
 import { meter } from "./metering";
 import { checkHtml } from "./checkPage";
+import { GUIDES, checklistCsv, guideHtml } from "./guides";
 import { robotsTxt, sitemapXml, landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
 import { ICON_PNG_BASE64 } from "./icon";
 import { sha256Hex } from "./payments/paywall";
@@ -203,6 +204,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
           return Response.redirect(`${base}/llms.txt`, 302);
         case "/check":
           return new Response(checkHtml(base, { credits: paypalEnabled(env) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+        case "/files/supplier-checklist.csv":
+          return new Response(checklistCsv(), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="supplier-due-diligence-checklist.csv"', "cache-control": "public, max-age=3600" } });
         case "/v1/topup":
           // Card / PayPal prepaid credit. Money only comes in: these routes create and capture orders.
           if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST", ...CORS });
@@ -223,6 +226,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
             headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...CORS },
           });
         default:
+          if (Object.hasOwn(GUIDES, url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
+            return new Response(guideHtml(base, url.pathname), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+          }
           if (url.pathname.startsWith("/x402/") && (request.method === "GET" || request.method === "POST")) {
             const res = await handleHttpX402(request, env, { clientIp: clientId, probe: isProbe(request), apiKey: readApiKey(request) }, url.pathname.slice(6));
             ctx?.waitUntil?.(flushStats(env));
