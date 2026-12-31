@@ -295,7 +295,7 @@ nav.top ul{display:flex;gap:4px;list-style:none;margin:0;padding:0;flex-wrap:wra
 nav.top ul a{color:#dbe6ff;text-decoration:none;padding:8px 10px;border-radius:6px;display:inline-block}nav.top ul a:hover{background:rgba(255,255,255,.12)}
 .hero{background:radial-gradient(900px 480px at 88% -10%,#3a5bff 0,transparent 62%),linear-gradient(160deg,#0a1130 0,#14238a 100%);color:#fff;padding-bottom:56px}
 .hero .ask{display:flex;background:#fff;border-radius:16px;padding:8px;max-width:720px;margin:0 0 18px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6)}.hero .ask input{flex:1 1 200px;min-width:0;border:0;background:transparent;color:#0f1833;font:600 19px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 16px}.hero .ask input::placeholder{color:#5f6b84;font-weight:450}.hero .ask input:focus{outline:none}.hero .ask:focus-within{outline:4px solid #ffd60a;outline-offset:2px}
-@media (max-width:560px){.hero .ask{flex-direction:column;gap:6px}}
+@media (max-width:560px){.hero .ask{flex-direction:column;gap:6px}.hero .ask input{flex:none;width:100%}}
 .hero h1{font-size:clamp(38px,7.4vw,76px);line-height:1;margin:34px 0 16px;max-width:900px;letter-spacing:-.036em;font-weight:830;text-wrap:balance}
 .hero p.lead{font-size:clamp(17px,2.2vw,20px);color:#dbe6ff;max-width:700px;margin:0 0 26px}
 .cta{display:flex;gap:12px;flex-wrap:wrap}

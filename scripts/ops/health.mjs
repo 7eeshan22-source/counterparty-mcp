@@ -25,7 +25,7 @@ await t("Website & discovery", "Health check reports Base mainnet", async () => 
 });
 await t("Website & discovery", "Landing page serves HTML to browsers", async () => {
   const r = await fetch(BASE, { headers: { accept: "text/html" } }); const h = await r.text();
-  must(r.status === 200 && h.includes("<title>Counterparty MCP"), `status ${r.status}`); return "200, title present";
+  must(r.status === 200 && /<title>[^<]*Counterparty MCP/.test(h), `status ${r.status}`); return "200, title present";
 });
 await t("Website & discovery", "Agents hitting / are redirected to llms.txt", async () => {
   const r = await fetch(BASE, { redirect: "manual" }); must(r.status === 302 && r.headers.get("location")?.endsWith("/llms.txt"), `status ${r.status}`); return "302 → /llms.txt";

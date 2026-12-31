@@ -17,11 +17,11 @@ a{color:var(--accent)}[hidden]{display:none!important}
 .band .lead{font-size:clamp(17px,2.3vw,21px);color:#dfe6ff;margin:0 0 24px;max-width:36em}
 .ask{display:flex;gap:0;background:#fff;border-radius:16px;padding:8px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6);max-width:760px}
 .ask input{flex:1 1 200px;min-width:0;border:0;background:transparent;color:#0f1833;font:600 19px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 16px}
-.ask input::placeholder{color:#5f6b84;font-weight:450}.ask input:focus{outline:none}.ask:focus-within{outline:4px solid var(--go);outline-offset:2px}
+.ask input::placeholder{color:#5f6b84;font-weight:450}.ask input:focus,.ask input:focus-visible{outline:none;box-shadow:none}.ask:focus-within{outline:4px solid var(--go);outline-offset:2px}
 .go{font:inherit;font-weight:780;font-size:18px;background:var(--go);color:var(--go-ink);border:0;border-radius:11px;padding:14px 28px;min-height:52px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .go:hover{background:#ffe352}.go:disabled{opacity:.55;cursor:wait}
 .under{margin:14px 0 0;color:#dfe6ff;font-size:16px}.under button{background:none;border:0;color:#fff;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:4px;padding:8px 8px;cursor:pointer}
-@media (max-width:560px){.ask{flex-direction:column;gap:6px}.go{width:100%}}
+@media (max-width:560px){.ask{flex-direction:column;gap:6px}.ask input{flex:none;width:100%}.go{width:100%}}
 @media print{.band{display:none}}
 `;
 
