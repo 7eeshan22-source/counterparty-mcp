@@ -9,6 +9,7 @@ import { checkHtml } from "./checkPage";
 import { GUIDES, checklistCsv, guideHtml } from "./guides";
 import { robotsTxt, sitemapXml, landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
 import { ICON_PNG_BASE64 } from "./icon";
+import { SHARE_PNG_BASE64 } from "./share";
 import { sha256Hex } from "./payments/paywall";
 import { LISTS_KV_KEY, refreshSdnIndex } from "./data/ofac";
 import { completeTopup, handleBalance, handleTopup, readApiKey, topupResultHtml } from "./payments/credits";
@@ -223,6 +224,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
         }
         case "/v1/balance":
           return handleBalance(request, env, CORS);
+        case "/share.png":
+          return new Response(Uint8Array.from(atob(SHARE_PNG_BASE64), (c) => c.charCodeAt(0)), {
+            headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...CORS },
+          });
         case "/icon.png":
           return new Response(Uint8Array.from(atob(ICON_PNG_BASE64), (c) => c.charCodeAt(0)), {
             headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...CORS },

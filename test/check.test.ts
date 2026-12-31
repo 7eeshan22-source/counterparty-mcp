@@ -11,7 +11,7 @@ describe("/check page", () => {
     const html = await res.text();
     expect(html).toContain('id="checkform"');
     expect(html).toContain('data-credits="1"');
-    expect(html).toContain("$0.15");
+    expect(html).toContain("$0.02 a check");
     expect(res.headers.get("content-security-policy")).toMatch(/script-src 'sha256-/);
   });
 

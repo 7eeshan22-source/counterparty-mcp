@@ -1,16 +1,22 @@
 /**
- * The two other official lists that small companies are most often asked about: the UN Security
- * Council Consolidated List (XML) and the UK Sanctions List (CSV, published by the FCDO; the UK's only
- * list since 28 January 2026). They are optional: a list that can't be fetched or looks wrong is left
+ * The three other official lists that small companies are most often asked about: the UN Security
+ * Council Consolidated List (XML), the UK Sanctions List (CSV, published by the FCDO; the UK's only
+ * list since 28 January 2026) and the EU consolidated financial sanctions list (CSV). They are optional: a list that can't be fetched or looks wrong is left
  * out, and every result names the lists it really covered (lists_screened).
  */
+import { normalizeName } from "./match";
 import { parseCsv, type SdnEntry } from "./ofac";
 
 export const UN_URL = "https://scsanctions.un.org/resources/xml/en/consolidated.xml";
 export const UK_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv";
-/** Where a person can look up an entry. Neither list has a page for each name. */
-export const UN_PAGE = "https://main.un.org/securitycouncil/en/content/un-sc-consolidated-list";
-export const UK_PAGE = "https://www.gov.uk/government/publications/the-uk-sanctions-list";
+/** The token is the same for everyone: the Commission prints it in the download links on its own page. */
+export const EU_URL = "https://webgate.ec.europa.eu/fsd/fsf/public/files/csvFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw";
+/** Where a person can look up an entry. None of these lists has a page for each name. */
+export const LOOKUP_PAGE: Record<string, string> = {
+  un: "https://main.un.org/securitycouncil/en/content/un-sc-consolidated-list",
+  uk: "https://www.gov.uk/government/publications/the-uk-sanctions-list",
+  eu: "https://www.sanctionsmap.eu/",
+};
 
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 function decode(s: string): string {
@@ -83,11 +89,43 @@ export function parseUk(csv: string): SdnEntry[] {
   return [...byId.values()].map(({ primary: _p, ...e }) => ({ ...e, aliases: [...new Set(e.aliases)].filter((a) => a !== e.name) }));
 }
 
+/**
+ * One row for each name, address, birth date or document; rows that share a logical id are the same
+ * person or company. Columns are found by name, so an added column does no harm.
+ */
+export function parseEu(csv: string): SdnEntry[] {
+  const rows = parseCsv(csv.replace(/^\uFEFF/, ""), ";");
+  const head = (rows[0] ?? []).map((c) => c.trim().toLowerCase());
+  const col = (n: string) => head.indexOf(n.toLowerCase());
+  const cId = col("Entity_LogicalId"), cRef = col("Entity_EU_ReferenceNumber"), cName = col("NameAlias_WholeName");
+  if (cId < 0 || cName < 0) return [];
+  const cCode = col("Entity_SubjectType_ClassificationCode"), cKind = col("Entity_SubjectType"), cProg = col("Entity_Regulation_Programme"), cNote = col("Entity_Remark");
+  const cell = (r: string[], i: number) => (i < 0 ? "" : (r[i] ?? "").replace(/\s+/g, " ").trim());
+  const byId = new Map<string, SdnEntry>();
+  for (const r of rows.slice(1)) {
+    const id = cell(r, cId), name = cell(r, cName);
+    // Names in Cyrillic, Arabic or Chinese letters can't be compared here (see canScreen), so they only take up room.
+    if (!id || !normalizeName(name)) continue;
+    const e = byId.get(id);
+    if (e) {
+      if (name !== e.name) e.aliases.push(name);
+      continue;
+    }
+    const person = /^p/i.test(cell(r, cCode) || cell(r, cKind));
+    const prog = cell(r, cProg);
+    byId.set(id, {
+      id: `EU-${cell(r, cRef) || id}`, name, type: person ? "individual" : "", programs: prog ? [`EU ${prog}`] : [],
+      remarks: cell(r, cNote).slice(0, 160), aliases: [], list: "eu",
+    });
+  }
+  return [...byId.values()].map((e) => ({ ...e, aliases: [...new Set(e.aliases)] }));
+}
+
 /** A list shorter than this was cut off or has changed its format: leave it out rather than report "no match" from it. */
-const MIN_ENTRIES = { un: 300, uk: 1500 };
+const MIN_ENTRIES = { un: 300, uk: 1500, eu: 2500 };
 
 export async function downloadOthers(get: (url: string) => Promise<Response>): Promise<SdnEntry[]> {
-  const load = async (key: "un" | "uk", url: string, parse: (t: string) => SdnEntry[]) => {
+  const load = async (key: "un" | "uk" | "eu", url: string, parse: (t: string) => SdnEntry[]) => {
     try {
       const r = await get(url);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -99,5 +137,7 @@ export async function downloadOthers(get: (url: string) => Promise<Response>): P
       return [];
     }
   };
-  return (await Promise.all([load("un", UN_URL, parseUn), load("uk", UK_URL, parseUk)])).flat();
+  // The EU file is over 20 MB, too much for a Worker's memory, so only the seed script reads it.
+  const inWorker = (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent === "Cloudflare-Workers";
+  return (await Promise.all([load("un", UN_URL, parseUn), load("uk", UK_URL, parseUk), ...(inWorker ? [] : [load("eu", EU_URL, parseEu)])])).flat();
 }

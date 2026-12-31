@@ -31,11 +31,11 @@ export function band(h1: string, lead: string, form: string): string {
 <h1>${h1}</h1><p class="lead">${lead}</p>${form}</div></header>`;
 }
 
-/** Which lists the stored index really holds, in words for the pages: "US", or "US, UN and UK". */
-export function listWords(lists: readonly string[] | undefined): { short: string; long: string; all: boolean } {
-  const un = !!lists?.includes("un"), uk = !!lists?.includes("uk");
-  const names = ["US", ...(un ? ["UN"] : []), ...(uk ? ["UK"] : [])];
-  const long = ["U.S. Treasury (OFAC)", ...(un ? ["UN Security Council"] : []), ...(uk ? ["UK government"] : [])];
+/** Which lists the stored index really holds, in words for the pages: "US", or "US, UN, UK and EU". */
+export function listWords(lists: readonly string[] | undefined): { short: string; long: string; eu: boolean; all: boolean } {
+  const un = !!lists?.includes("un"), uk = !!lists?.includes("uk"), eu = !!lists?.includes("eu");
+  const names = ["US", ...(un ? ["UN"] : []), ...(uk ? ["UK"] : []), ...(eu ? ["EU"] : [])];
+  const long = ["U.S. Treasury (OFAC)", ...(un ? ["UN Security Council"] : []), ...(uk ? ["UK government"] : []), ...(eu ? ["European Union"] : [])];
   const join = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0]!);
-  return { short: join(names), long: join(long), all: un && uk };
+  return { short: join(names), long: join(long), eu, all: un && uk && eu };
 }

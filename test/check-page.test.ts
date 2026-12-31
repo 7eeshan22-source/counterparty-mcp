@@ -18,7 +18,7 @@ describe("/check page", () => {
   it("spends credit only after the visitor presses the brief button", () => {
     const start = script.indexOf("function brief(name)");
     const auto = script.slice(start, script.indexOf("function runBrief"));
-    expect(auto).toContain("Run the full brief for $");
+    expect(auto).toContain("Run the brief for $");
     expect(auto).not.toContain("fetch(");
   });
   it("shows the price of a list check on its button and never starts it alone", () => {
