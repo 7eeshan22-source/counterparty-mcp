@@ -3,6 +3,7 @@
  * likely_match) with a recommended next step, a change summary against a previous screening of
  * the same name (stateless re-screening: the caller keeps the earlier hit ids), and batch screening.
  */
+import { canScreen, CANT_SCREEN } from "./match";
 import { screen, type SanctionsHit } from "./ofac";
 
 export type Decision = "clear" | "review" | "likely_match";
@@ -67,10 +68,15 @@ export async function screenBatch(names: string[], opts: ScreenOpts = {}, now = 
     unique.push(n);
   }
   let listInfo: { list_size: number; list_loaded_at: string; lists_screened: unknown; threshold: number } | undefined;
-  const results: { name: string; decision: Decision; hit_count: number; top_hits: Record<string, unknown>[] }[] = [];
+  const results: { name: string; decision: Decision; hit_count: number; top_hits: Record<string, unknown>[]; not_checked?: string }[] = [];
   for (const n of unique.slice(0, BATCH_MAX_NAMES)) {
     const r = await screen(n, opts);
     listInfo ??= { list_size: r.list_size, list_loaded_at: r.list_loaded_at, lists_screened: r.lists_screened, threshold: r.threshold };
+    if (!canScreen(n)) {
+      // Never "clear": it goes to the top part of the list for a person to look at.
+      results.push({ name: n, decision: "review", hit_count: 0, top_hits: [], not_checked: CANT_SCREEN });
+      continue;
+    }
     const d = decide(r.hits);
     results.push({
       name: n,

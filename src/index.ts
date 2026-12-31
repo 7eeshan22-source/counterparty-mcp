@@ -10,7 +10,7 @@ import { GUIDES, checklistCsv, guideHtml } from "./guides";
 import { robotsTxt, sitemapXml, landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
 import { ICON_PNG_BASE64 } from "./icon";
 import { sha256Hex } from "./payments/paywall";
-import { refreshSdnIndex } from "./data/ofac";
+import { LISTS_KV_KEY, refreshSdnIndex } from "./data/ofac";
 import { completeTopup, handleBalance, handleTopup, readApiKey, topupResultHtml } from "./payments/credits";
 import { paypalEnabled } from "./payments/paypal";
 import { flushStats } from "./metering";
@@ -199,11 +199,13 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
         case "/":
           // Browsers get the landing page; agents and tools that don't ask for HTML get llms.txt.
           if ((request.headers.get("accept") ?? "").includes("text/html")) {
-            return new Response(landingHtml(base, env.X402_NETWORK, extraNetworks(env), { credits: paypalEnabled(env), trialPerDay: Number(env.FREE_TRIAL_CALLS_PER_DAY || 0) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+            return new Response(landingHtml(base, env.X402_NETWORK, extraNetworks(env), { credits: paypalEnabled(env), trialPerDay: Number(env.FREE_TRIAL_CALLS_PER_DAY || 0), lists: await loadedLists(env) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
           }
           return Response.redirect(`${base}/llms.txt`, 302);
+        case `/${INDEXNOW_KEY}.txt`:
+          return new Response(INDEXNOW_KEY, { headers: { "content-type": "text/plain; charset=utf-8" } });
         case "/check":
-          return new Response(checkHtml(base, { credits: paypalEnabled(env) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+          return new Response(checkHtml(base, { credits: paypalEnabled(env), lists: await loadedLists(env) }), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
         case "/files/supplier-checklist.csv":
           return new Response(checklistCsv(), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="supplier-due-diligence-checklist.csv"', "cache-control": "public, max-age=3600" } });
         case "/v1/topup":
@@ -227,7 +229,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
           });
         default:
           if (Object.hasOwn(GUIDES, url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
-            return new Response(guideHtml(base, url.pathname), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+            return new Response(guideHtml(base, url.pathname, await loadedLists(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
           }
           if (url.pathname.startsWith("/x402/") && (request.method === "GET" || request.method === "POST")) {
             const res = await handleHttpX402(request, env, { clientIp: clientId, probe: isProbe(request), apiKey: readApiKey(request) }, url.pathname.slice(6));
@@ -240,6 +242,15 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       console.error(JSON.stringify({ evt: "unhandled", path: url.pathname, err: String(e) }));
       return json({ error: "internal_error" }, 500, CORS);
     }
+}
+
+/** Shows Bing and the other IndexNow search engines that this site sent the list of new pages (scripts/ops/indexnow.mjs). Public by design. */
+export const INDEXNOW_KEY = "6f0d3b7c41e84a5f9c2a7d10b8e35c64";
+
+/** The lists in the stored index, for the pages' wording. Unknown or unreadable means only the US lists are named. */
+async function loadedLists(env: Env): Promise<string[]> {
+  const v = await env.LEDGER.get<unknown>(LISTS_KV_KEY, "json").catch(() => null);
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
 async function scheduledJob(env: Env, ctx: ExecutionContext): Promise<void> {
