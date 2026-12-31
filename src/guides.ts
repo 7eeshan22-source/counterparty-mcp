@@ -41,11 +41,14 @@ export function checklistCsv(): string {
   return "\uFEFF" + rows.map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
 }
 
+/** When the words on these pages were last changed. Search engines and readers both see it. */
+export const GUIDES_UPDATED = "2027-01-01";
+
 export const GUIDES: Record<string, Guide> = {
   "/supplier-sanctions-check": {
-    title: "How to check a supplier for US sanctions, free",
+    title: "How to check a supplier for sanctions, free",
     h1: "Check a supplier for sanctions before you pay",
-    desc: "Check whether a supplier or client is on the US Treasury's OFAC sanctions lists, free and without an account, and keep a dated record of the check.",
+    desc: "Check whether a supplier or client is on the official sanctions lists, OFAC included, free and without an account, and keep a dated record of the check.",
     intro: "A payment to a sanctioned company can be frozen by your bank and can bring a fine. The check takes less than a minute, and the record you keep matters as much as the answer.",
     sections: [
       ["Four steps", [
@@ -148,6 +151,8 @@ export function guideHtml(baseUrl: string, path: string, lists?: readonly string
   const w = listWords(lists);
   const g = GUIDES[path]!;
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: g.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [["Counterparty MCP", "/"], [g.h1, path]].map(([name, p], i) => ({ "@type": "ListItem", position: i + 1, name, item: baseUrl + p })) };
+  const updated = new Date(GUIDES_UPDATED).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const rows = (r: [string, string][]) => `<dl>${r.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>`;
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -163,6 +168,7 @@ dl{display:grid;grid-template-columns:minmax(150px,250px) 1fr;margin:0;border-to
 .dl{margin-right:12px}small{color:var(--muted)}
 </style>
 <script type="application/ld+json">${JSON.stringify(faq).replace(/</g, "\\u003c")}</script>
+<script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, "\\u003c")}</script>
 </head><body>
 ${band(esc(g.h1), esc(g.intro), `<form class="ask" action="/check" method="get"><input name="name" required minlength="2" maxlength="200" placeholder="Company or person" aria-label="Company or person name"><button class="go" type="submit">Check free</button></form>
 <p class="under">Checks the ${w.short} lists. No sign-up. A few free checks a day.</p>`)}
@@ -174,6 +180,6 @@ ${g.sections.map(([t, r]) => `<h2>${esc(t)}</h2>${rows(r)}`).join("\n")}
 <p>On the <a href="/check">check page</a> you can paste up to 25 names and get one record for all of them, for $${PRICES.screen_sanctions_batch.usd.toFixed(2)} from prepaid credit.</p>
 <a class="go" href="/check#list">Check a list</a></div>
 <p>Read next: ${guideLinks(path)}</p>
-<p><small>General information from public sources (official sanctions lists), not legal advice.</small></p>
+<p><small>Updated <time datetime="${GUIDES_UPDATED}">${updated}</time>. General information from public sources (official sanctions lists), not legal advice.</small></p>
 </main></body></html>`;
 }
