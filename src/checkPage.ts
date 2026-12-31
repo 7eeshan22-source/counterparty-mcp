@@ -61,14 +61,16 @@ const CHECK_JS = `(function(){
   var MAX=Number(lf.getAttribute("data-max")),lp=lf.getAttribute("data-price");
   function names(){var seen={};return ta.value.split(/[\\r\\n;]+/).map(function(x){return x.trim()}).filter(function(x){var k=x.toUpperCase();if(x.length<2||seen[k])return false;seen[k]=1;return true})}
   function counted(){var n=names().length;lc.textContent=n>MAX?n+" names. The limit is "+MAX+" at a time, so take out "+(n-MAX)+".":n+" of "+MAX+" names";lb.disabled=!n||n>MAX}
-  ta.addEventListener("input",counted);counted();
+  // Kept for this tab, so the list is still there after a trip to the payment page.
+  try{ta.value=sessionStorage.getItem("names")||""}catch(e){}
+  ta.addEventListener("input",function(){try{sessionStorage.setItem("names",ta.value)}catch(e){}counted()});counted();
   lf.addEventListener("submit",function(e){
     e.preventDefault();var list=names();if(!list.length||list.length>MAX)return;
     lo.textContent="";var c=el("section",undefined,"res");c.appendChild(el("h3","Your list"));lo.appendChild(c);
     var k=key();
     if(!k){c.appendChild(el("p","This check costs $"+lp+" for up to "+MAX+" names, from prepaid credit. There is no subscription."));
       if(credits)c.appendChild(link(location.origin+"/#buy","Buy $5 of credit by card or PayPal"));
-      c.appendChild(el("p","Your names stay in the box while this page is open. One name at a time is free above."));return}
+      c.appendChild(el("p","Your names stay in the box, so come back here after you pay. One name at a time is free above."));return}
     lb.disabled=true;var w=el("p","Checking "+list.length+" names... ($"+lp+" from your credit)");c.appendChild(w);
     fetch("/x402/screen_sanctions_batch",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+k},body:JSON.stringify({names:list})}).then(function(r){return r.json().then(function(d){return{s:r.status,d:d}})}).then(function(x){
       w.hidden=true;var d=x.d||{};
