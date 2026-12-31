@@ -83,6 +83,12 @@ await t("Payment challenges", "Bazaar discovery metadata on challenge", async ()
 const fakeAuth = () => ({ "x402/payment": { x402Version: 2, accepted: { scheme: "exact", network: "eip155:8453", amount: "20000", asset: USDC, payTo: PAY_TO, maxTimeoutSeconds: 120, extra: { name: "USD Coin", version: "2" } },
   payload: { signature: "0x" + "11".repeat(65), authorization: { from: "0x000000000000000000000000000000000000dEaD", to: PAY_TO, value: "20000", validAfter: "0", validBefore: String(Math.floor(Date.now() / 1000) + 100), nonce: "0x" + (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 64) } } } });
 const rejects = (r) => { const res = r.json?.result; must(res?.isError || r.json?.error, "accepted!? " + r.text.slice(0, 160)); const txt = JSON.stringify(r.json); must(!/potential_match|"hits"/.test(txt), "tool output leaked"); return (txt.match(/(?:\\"|")error(?:\\"|"):(?:\\"|")([a-z_]+)/)?.[1]) ?? "rejected"; };
+await t("Free check, live data", "A listed bank is found, with the lists named (or today's free calls are used)", async () => {
+  const r = (await call("screen_sanctions", { name: "Bank Melli", type: "any" })).json.result;
+  if (r.structuredContent?.x402Version) return "free calls used from this address";
+  const d = JSON.parse(r.content[0].text); const lists = d.lists_screened.map((l) => l.list);
+  must(d.potential_match && lists.length >= 2, `match ${d.potential_match}, lists ${lists}`); return lists.join(", ");
+});
 await t("Payment security", "Forged signature rejected, no output", async () => rejects(await call("screen_sanctions", { name: "Rosneft" }, fakeAuth())));
 await t("Payment security", "Underpayment (0.01 for a 0.02 tool) rejected", async () => { const m = fakeAuth(); m["x402/payment"].accepted.amount = "10000"; m["x402/payment"].payload.authorization.value = "10000"; return rejects(await call("screen_sanctions", { name: "Rosneft" }, m)); });
 await t("Payment security", "Payment to another address rejected", async () => { const m = fakeAuth(); m["x402/payment"].accepted.payTo = "0x1111111111111111111111111111111111111111"; m["x402/payment"].payload.authorization.to = "0x1111111111111111111111111111111111111111"; return rejects(await call("screen_sanctions", { name: "Rosneft" }, m)); });

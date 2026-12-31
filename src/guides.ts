@@ -56,7 +56,7 @@ export const GUIDES: Record<string, Guide> = {
       ]],
       ["What a name check can miss", [
         ["Hidden ownership", "Under US rules, a company is also blocked when listed people together own half of it or more, even if its own name is on no list. Ask who owns it."],
-        ["Other countries' lists", "The record names each list that was checked. The EU keeps its own, and so do many Gulf countries. Check the ones that apply to you."],
+        ["Other countries' lists", "The record names each list that was checked. Many countries keep one of their own, Gulf countries included. Check the ones that apply to you."],
         ["Next month's list", "Names are added every week. Check again before a large payment, and when the owner or the bank changes."],
       ]],
     ],

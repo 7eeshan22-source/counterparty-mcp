@@ -130,7 +130,7 @@ function build(env: Env, rc: RequestCtx) {
     "screen_sanctions",
     {
       title: "Screen against sanctions lists",
-      description: `Fuzzy-screen a person or organization name (including known aliases) against the U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council and UK sanctions lists when they are loaded (lists_screened names the lists each result covered). Returns a decision (clear, review or likely_match) with a recommended action, and scored potential matches, each explained (shared and differing name words, strength) with programs and source links. Pass previous_hit_ids from an earlier screening to get a change summary (new matches, delisted ones). ${price("screen_sanctions")}`,
+      description: `Fuzzy-screen a person or organization name (including known aliases) against the U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council, UK and EU sanctions lists when they are loaded (lists_screened names the lists each result covered). Returns a decision (clear, review or likely_match) with a recommended action, and scored potential matches, each explained (shared and differing name words, strength) with programs and source links. Pass previous_hit_ids from an earlier screening to get a change summary (new matches, delisted ones). ${price("screen_sanctions")}`,
       inputSchema: {
         name: z.string().min(2).max(200),
         type: z.enum(["entity", "individual", "any"]).optional().describe("Restrict to entities or individuals (default any)"),
@@ -150,7 +150,7 @@ function build(env: Env, rc: RequestCtx) {
     "screen_sanctions_batch",
     {
       title: "Batch sanctions screening",
-      description: `Screen a list of up to ${BATCH_MAX_NAMES} person or organization names (suppliers, customers, payees) against the U.S. OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council and UK sanctions lists when they are loaded (lists_screened names the lists each result covered) in one call. Returns an overall decision, counts (clear / review / likely_match) and, per name, a decision with its top explained matches; names needing attention come first. Duplicates are screened once. ${price("screen_sanctions_batch")}`,
+      description: `Screen a list of up to ${BATCH_MAX_NAMES} person or organization names (suppliers, customers, payees) against the U.S. OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council, UK and EU sanctions lists when they are loaded (lists_screened names the lists each result covered) in one call. Returns an overall decision, counts (clear / review / likely_match) and, per name, a decision with its top explained matches; names needing attention come first. Duplicates are screened once. ${price("screen_sanctions_batch")}`,
       inputSchema: {
         names: z.array(z.string().min(2).max(200)).min(1).max(BATCH_MAX_NAMES).describe(`1-${BATCH_MAX_NAMES} names to screen`),
         type: z.enum(["entity", "individual", "any"]).optional().describe("Restrict to entities or individuals (default any)"),

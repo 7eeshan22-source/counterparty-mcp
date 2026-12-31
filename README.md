@@ -242,6 +242,6 @@ sim/                    Five-year simulator; sim/run-tests.sh runs the suite off
 ## Known limits
 
 - Unit tests use fixtures built from the documented SEC, OFAC and GLEIF formats. The live deployment calls the real sources.
-- The UN Security Council Consolidated List and the UK Sanctions List are loaded with it when their hosts answer; a list that fails, or looks cut off, is left out and never named in a result. The EU list isn't covered.
+- The UN Security Council Consolidated List, the UK Sanctions List and the EU consolidated list are loaded with it when their hosts answer; a list that fails, or looks cut off, is left out and never named in a result. Names in other scripts than Latin are left out of the EU list, because the matching works on Latin letters.
 - US coverage: the SDN list plus the Consolidated (non-SDN) lists (SSI, FSE, NS-MBS, CAPTA, NS-PLC, NS-CMIC), loaded by `npm run seed:ofac`. If the non-SDN files can't be fetched, the SDN index is still stored and each result's `lists_screened` says what was covered. The EU, UK and UN lists are free to add; OpenSanctions needs a commercial license.
 - Financials and filings cover SEC registrants only. For other companies, the brief still runs sanctions and LEI checks.

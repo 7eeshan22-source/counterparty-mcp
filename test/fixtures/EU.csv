@@ -1,0 +1,6 @@
+﻿fileGenerationDate;Entity_LogicalId;Entity_EU_ReferenceNumber;Entity_UnitedNationId;Entity_DesignationDate;Entity_DesignationDetails;Entity_Remark;Entity_SubjectType;Entity_SubjectType_ClassificationCode;Entity_Regulation_Type;Entity_Regulation_Programme;NameAlias_LastName;NameAlias_FirstName;NameAlias_MiddleName;NameAlias_WholeName;NameAlias_NameLanguage;Address_City
+01/12/2026;901;EU.901.1;;;;"Made up; for tests";enterprise;E;regulation;EXA;;;;Harbour Example Metals LLC;EN;
+01/12/2026;901;EU.901.1;;;;"Made up; for tests";enterprise;E;regulation;EXA;;;;ООО Пример;RU;
+01/12/2026;901;EU.901.1;;;;"Made up; for tests";enterprise;E;regulation;EXA;;;;Harbor Example Metal;EN;
+01/12/2026;901;EU.901.1;;;;"Made up; for tests";enterprise;E;;;;;;;;Example City
+01/12/2026;902;EU.902.2;;;;;person;P;regulation;EXA;Exampleson;Petra;;Petra Exampleson;;

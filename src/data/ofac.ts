@@ -13,10 +13,10 @@
  * They are optional: if those files can't be fetched, the SDN index is still built and stored, and
  * each screening result says which lists it covered (lists_screened).
  *
- * The UN Security Council and UK lists are added the same way (lists.ts).
+ * The UN Security Council, UK and EU lists are added the same way (lists.ts).
  */
 import { cachedFetch, UpstreamError } from "./http";
-import { downloadOthers, UK_PAGE, UN_PAGE } from "./lists";
+import { downloadOthers, LOOKUP_PAGE } from "./lists";
 import { explainMatch, normalizeName, quickFilter, scoreNormalized, type MatchExplanation } from "./match";
 
 export const SDN_URL = "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV";
@@ -25,8 +25,8 @@ export const CONS_PRIM_URL = "https://sanctionslistservice.ofac.treas.gov/api/Pu
 export const CONS_ALT_URL = "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_ALT.CSV";
 
 /** Which OFAC list an entry comes from. Entries stored before non-SDN support have no `list` (= "sdn"). */
-export type OfacList = "sdn" | "non_sdn" | "un" | "uk";
-export const LIST_LABEL: Record<OfacList, string> = { sdn: "OFAC SDN", non_sdn: "OFAC Consolidated (non-SDN)", un: "UN Security Council", uk: "UK Sanctions List" };
+export type OfacList = "sdn" | "non_sdn" | "un" | "uk" | "eu";
+export const LIST_LABEL: Record<OfacList, string> = { sdn: "OFAC SDN", non_sdn: "OFAC Consolidated (non-SDN)", un: "UN Security Council", uk: "UK Sanctions List", eu: "EU consolidated list" };
 const REFRESH_MS = 6 * 3600 * 1000;
 
 export interface SdnEntry {
@@ -39,7 +39,7 @@ export interface SdnEntry {
   list?: OfacList;
 }
 
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, sep = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -54,7 +54,7 @@ export function parseCsv(text: string): string[][] {
         } else inQ = false;
       } else field += ch;
     } else if (ch === '"') inQ = true;
-    else if (ch === ",") {
+    else if (ch === sep) {
       row.push(field);
       field = "";
     } else if (ch === "\n" || ch === "\r") {
@@ -153,7 +153,7 @@ export async function downloadSdn(fetchImpl: typeof fetch = fetch, now = Date.no
     throw new UpstreamError("ofac_sdn", 502, `SDN list looked truncated (${entries.length} rows)`);
   }
   for (const e of entries) e.remarks = e.remarks.slice(0, 300); // keep the KV value compact
-  // The UN and UK lists, when their hosts answer. A failure there never holds back the OFAC index.
+  // The UN, UK and EU lists, when their hosts answer. A failure there never holds back the OFAC index.
   entries.push(...(await downloadOthers((url) => cachedFetch(url, { ttlSeconds: 21600, timeoutMs: DOWNLOAD_TIMEOUT_MS }, fetchImpl))));
   return { at: now, entries };
 }
@@ -208,7 +208,7 @@ export function _resetSdnCache() {
 }
 
 export interface SanctionsHit {
-  /** OFAC entity number, or the UN or UK reference with a UN- or UK- prefix (kept as sdn_id for compatibility). */
+  /** OFAC entity number, or the UN, UK or EU reference with a UN-, UK- or EU- prefix (kept as sdn_id for compatibility). */
   sdn_id: string;
   list: string;
   matched_name: string;
@@ -254,7 +254,7 @@ export async function screen(
         type: e.type || "entity",
         programs: e.programs,
         remarks: e.remarks.slice(0, 500),
-        source_url: e.list === "un" ? UN_PAGE : e.list === "uk" ? UK_PAGE : `https://sanctionssearch.ofac.treas.gov/Details.aspx?id=${e.id}`,
+        source_url: LOOKUP_PAGE[e.list ?? ""] ?? `https://sanctionssearch.ofac.treas.gov/Details.aspx?id=${e.id}`,
         explanation: explainMatch(name, bestName, best),
       });
     }
@@ -273,7 +273,7 @@ const listCounts = new WeakMap<object, { list: string; entries: number }[]>();
 function listsScreened(idx: Loaded) {
   let c = listCounts.get(idx);
   if (!c) {
-    const n: Record<OfacList, number> = { sdn: 0, non_sdn: 0, un: 0, uk: 0 };
+    const n: Record<OfacList, number> = { sdn: 0, non_sdn: 0, un: 0, uk: 0, eu: 0 };
     for (const e of idx.entries) n[e.list ?? "sdn"]++;
     c = (Object.keys(n) as OfacList[]).filter((k) => n[k] > 0).map((k) => ({ list: LIST_LABEL[k], entries: n[k] }));
     listCounts.set(idx, c);

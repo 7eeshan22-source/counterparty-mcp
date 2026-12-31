@@ -98,17 +98,17 @@ const CHECK_JS = `(function(){
     p.appendChild(el("p","Made at "+location.host+"/check from official public lists. Informational screening, not legal advice. A possible match must be confirmed against the official record."));
   }
   function upsell(c){
-    var p=el("p");p.appendChild(el("span","The full brief ($"+price+") adds SEC red-flag filings, late filings, financial ratios, LEI status and parents, with evidence links. "));
+    var p=el("p");p.appendChild(el("span","If it files with the US SEC, the full brief ($"+price+") adds red-flag filings, late filings, financial ratios, LEI status and parents, with evidence links. "));
     if(credits){p.appendChild(link(location.origin+"/#buy","Buy $5 of credit by card or PayPal"));p.appendChild(el("span"," (about "+Math.floor(5/Number(price))+" briefs), then come back here."))}
     else p.appendChild(el("span","Pay per call in USDC from any x402 wallet."));
     c.appendChild(p);
   }
   function brief(name){
-    var k=key(),c=card("Full due-diligence brief");
+    var k=key(),c=card("Is it listed on a US stock market?");
     if(!k){upsell(c);return}
     // Paid from the visitor's credit, so it never starts by itself: they press the button first.
-    var about=el("p","SEC red-flag filings, late filings, financial ratios, LEI status and parents, with evidence links. If it can't run, it costs nothing.");c.appendChild(about);
-    var b=el("button","Run the full brief for $"+price);b.type="button";c.appendChild(b);
+    var about=el("p","For companies that file with the US SEC: red-flag filings, late filings, financial ratios, LEI status and parents, with evidence links. If there is no such company, it costs nothing.");c.appendChild(about);
+    var b=el("button","Run the brief for $"+price);b.type="button";c.appendChild(b);
     b.onclick=function(){about.hidden=b.hidden=true;runBrief(name,k,c)};
   }
   function runBrief(name,k,c){
@@ -127,16 +127,36 @@ const CHECK_JS = `(function(){
   f.addEventListener("submit",function(e){
     e.preventDefault();var name=q.value.trim();if(name.length<2)return;
     out.textContent="";go.disabled=true;
-    var c=card("Sanctions check: "+name);c.appendChild(el("p","Checking every list..."));
-    rpc("screen_sanctions",{name:name}).then(parse).then(function(d){
+    var c=card("Sanctions check: "+name),offer=true;c.appendChild(el("p","Checking every list..."));
+    // "type" is sent even though it is the default: the bare example call is kept for payment directories and never free.
+    rpc("screen_sanctions",{name:name,type:"any"}).then(parse).then(function(d){
       c.lastChild.remove();
-      if(d.paywall){c.appendChild(el("p","You've used today's free screens. The full brief below includes a sanctions screen."))}
-      else if(d.error==="invalid_arguments"&&d.message){verdict(c,"look","Not checked",d.message)}
-      else if(d.error){c.appendChild(el("p","The screen could not run right now. Try again in a minute."))}
-      else if(d.potential_match){var strong=d.decision==="likely_match";verdict(c,strong?"stop":"look",strong?"Stop. Likely match":"Look closer. Possible match","Don't pay or sign until you have compared the details with the official record.");showHits(c,d.hits||[]);record(c,name,d)}
-      else{verdict(c,"clear","No match found","“"+name+"” is not on the lists below. Keep the record, and check the owners too.");record(c,name,d)}
-    }).catch(function(){c.lastChild.textContent="Network error."}).then(function(){go.disabled=false;brief(name)});
+      if(d.paywall){offer=false;more(c,name)}else offer=result(c,name,d);
+    }).catch(function(){offer=false;c.lastChild.textContent="The check didn't go through. Look at your connection and press Check free again."}).then(function(){go.disabled=false;if(offer)brief(name)});
   });
+  // Shows one finished check. False when nothing was checked, so nothing more should be sold for that name.
+  function result(c,name,d){
+    if(d.error==="invalid_arguments"&&d.message){verdict(c,"look","Not checked",d.message);return false}
+    if(d.error){c.appendChild(el("p","The check could not run right now. Try again in a minute."));return false}
+    if(d.potential_match){var strong=d.decision==="likely_match";verdict(c,strong?"stop":"look",strong?"Stop. Likely match":"Look closer. Possible match","Don't pay or sign until you have compared the details with the official record.");showHits(c,d.hits||[]);record(c,name,d)}
+    else{verdict(c,"clear","No match found","“"+name+"” is not on the lists below. Keep the record, and check the owners too.");record(c,name,d)}
+    return true;
+  }
+  // The free checks are used up: carry on from credit, on a press, with the price on the button.
+  function more(c,name){
+    var k=key(),one=f.getAttribute("data-one");
+    c.appendChild(el("p","You've used today's free checks. Come back tomorrow, or carry on now for $"+one+" a check."));
+    if(!k){if(credits)c.appendChild(link(location.origin+"/#buy","Buy $5 of credit by card or PayPal"));
+      c.appendChild(el("p",credits?"That is "+Math.floor(5/Number(one)+1e-9)+" checks. One payment, no subscription.":"Pay per check in USDC from any x402 wallet."));return}
+    var b=el("button","Check "+(name.length>40?name.slice(0,39)+"…":name)+" for $"+one);b.type="button";c.appendChild(b);
+    b.onclick=function(){b.disabled=true;
+      fetch("/x402/screen_sanctions?name="+encodeURIComponent(name),{headers:{authorization:"Bearer "+k}}).then(function(r){return r.json().then(function(d){return{s:r.status,d:d}})}).then(function(x){
+        var d=x.d||{};
+        if(d.error==="insufficient_credit"||d.error==="unknown_api_key"){b.remove();c.appendChild(el("p",d.message||"There is no credit left on this key. You have not been charged."));c.appendChild(link(location.origin+"/#buy","Add credit"));return}
+        if(x.s!==200&&d.error!=="invalid_arguments"){b.disabled=false;c.appendChild(el("p","The check could not run. You have not been charged. Try again in a minute."));return}
+        c.textContent="";c.appendChild(el("h3","Sanctions check: "+name));result(c,name,d);
+      }).catch(function(){b.disabled=false;c.appendChild(el("p","Network error. Your balance on the home page shows whether this check was charged."))})};
+  }
   [].forEach.call(document.querySelectorAll("[data-try]"),function(b){b.onclick=function(){q.value=b.getAttribute("data-try");go.click()}});
   // A name typed on a guide page arrives in the address: fill it in and run the free check.
   var given=(new URLSearchParams(location.search).get("name")||"").trim().slice(0,200);
@@ -174,14 +194,14 @@ textarea{width:100%;font:inherit;padding:14px 16px;border-radius:14px;border:2px
 #printrec{display:none}
 @media print{body{background:#fff;color:#000}main>*:not(#printrec){display:none}#printrec{display:block}#printrec th,#printrec td{text-align:left;border-bottom:1px solid #999;padding:8px 12px 8px 0;vertical-align:top;word-break:break-word}#printrec th{width:30%}}
 </style></head><body>
-${band("Is this company under sanctions?", `Type a name. In seconds you see whether it is on the ${w.long} lists, why it matched, and a dated record to keep.`, `<form id="checkform" class="ask" data-credits="${opts.credits ? "1" : "0"}" data-price="${esc(price)}">
+${band("Is this company under sanctions?", `Type a name. In seconds you see whether it is on the ${w.long} lists, why it matched, and a dated record to keep.`, `<form id="checkform" class="ask" data-credits="${opts.credits ? "1" : "0"}" data-price="${esc(price)}" data-one="${PRICES.screen_sanctions.usd.toFixed(2)}">
 <input id="q" name="q" required minlength="2" maxlength="200" autocomplete="off" placeholder="Company or person" aria-label="Company or person name">
 <button id="go" class="go" type="submit">Check free</button>
 </form>
 <p class="under">No sign-up. A few free checks a day. Try ${example("Rosneft")} or ${example("Apple Inc")}</p>`)}
 <main class="in">
 <div id="out" aria-live="polite"></div>
-<ul class="pts"><li><b>Official lists</b>${w.long}. Every match links to the official source.</li><li><b>Proof you checked</b>Print or download a record with the lists, when they were loaded and the time of your check.</li><li><b>The full picture</b>A company brief for $${price}: SEC red flags, late filings, financials, LEI and parents.</li></ul>
+<ul class="pts"><li><b>Official lists</b>${w.long}. Every match links to the official source.</li><li><b>Proof you checked</b>Print or download a record with the lists, when they were loaded and the time of your check.</li><li><b>Pay only for more</b>A few checks a day are free. After that it is $${PRICES.screen_sanctions.usd.toFixed(2)} a check, with no subscription.</li></ul>
 <h2 id="list">Check a list of suppliers</h2>
 <p>Paste up to ${BATCH_MAX_NAMES} names, one on each line. You get one record for all of them, with the names that need a look at the top.</p>
 <form id="listform" data-max="${BATCH_MAX_NAMES}" data-price="${PRICES.screen_sanctions_batch.usd.toFixed(2)}">
@@ -191,7 +211,7 @@ ${band("Is this company under sanctions?", `Type a name. In seconds you see whet
 <div id="listout" aria-live="polite"></div>
 <p>Help: ${guideLinks()}</p>
 <section id="printrec"></section>
-<p><small>Informational screening from official public data (sanctions lists named in each record, SEC EDGAR, GLEIF), not legal advice. A few free screens a day per visitor. Paid briefs come from prepaid credit stored in this browser; a brief that fails costs nothing. Agents and developers: see <a href="/">the API and MCP docs</a>.</small></p>
+<p><small>Informational screening from official public data (sanctions lists named in each record, SEC EDGAR, GLEIF), not legal advice. A few free checks a day per visitor. Paid checks and briefs come from prepaid credit stored in this browser; one that fails costs nothing. Agents and developers: see <a href="/">the API and MCP docs</a>.</small></p>
 <script>${CHECK_JS}</script>
 </main></body></html>`;
 }

@@ -18,12 +18,12 @@ const TOOL_DOCS: Record<ToolName, { summary: string; args: string; example: stri
     example: "Which SEC registrant is ticker PLTR?",
   },
   screen_sanctions: {
-    summary: "Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council and UK sanctions lists when they are loaded (lists_screened names the lists each result covered). Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and official source links. Pass previous_hit_ids to re-screen and get a change summary.",
+    summary: "Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council, UK and EU sanctions lists when they are loaded (lists_screened names the lists each result covered). Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and official source links. Pass previous_hit_ids to re-screen and get a change summary.",
     args: '{"name": "Acme Trading LLC", "type": "entity", "threshold": 0.88}',
     example: "Is 'Rosneft' on the OFAC SDN list?",
   },
   screen_sanctions_batch: {
-    summary: "Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists, plus the UN and UK lists when they are loaded, in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.",
+    summary: "Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists, plus the UN, UK and EU lists when they are loaded, in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.",
     args: '{"names": ["Rosneft", "Acme Trading LLC", "Globex Corporation"], "type": "entity"}',
     example: "Screen these 20 new suppliers for sanctions before we pay them.",
   },
@@ -81,7 +81,7 @@ export function llmsTxt(baseUrl: string, network: string, extras: string[] = [],
 - Payment: x402 v2 MCP transport, scheme "exact", USDC on ${[network, ...extras].join(" or ")} (the PaymentRequired accepts[] lists one option per network; pay on any one). Unpaid calls to paid tools return isError=true with a PaymentRequired object; retry with params._meta["x402/payment"].
 - Idempotent: retrying the same tool + arguments with the same signed payment returns the original result and does not charge again.
 ${opts.credits ? creditLine(baseUrl) : ""}- You are only charged when the tool succeeds. Upstream errors return isError without settlement.
-- Data sources: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, UN Security Council and UK sanctions lists when loaded (each result names the lists it covered), SEC EDGAR APIs, GLEIF LEI API (all public, official).
+- Data sources: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, UN Security Council, UK and EU sanctions lists when loaded (each result names the lists it covered), SEC EDGAR APIs, GLEIF LEI API (all public, official).
 - Not legal advice; potential matches must be confirmed against the cited source.
 
 ## Tools
@@ -298,9 +298,17 @@ nav.top ul a{color:#dbe6ff;text-decoration:none;padding:8px 10px;border-radius:6
 @media (max-width:560px){.hero .ask{flex-direction:column;gap:6px}.hero .ask input{flex:none;width:100%}}
 .hero h1{font-size:clamp(38px,7.4vw,76px);line-height:1;margin:34px 0 16px;max-width:900px;letter-spacing:-.036em;font-weight:830;text-wrap:balance}
 .hero p.lead{font-size:clamp(17px,2.2vw,20px);color:#dbe6ff;max-width:700px;margin:0 0 26px}
+.hero .top2{display:grid;grid-template-columns:minmax(0,1fr);gap:34px;align-items:center}
+@media (min-width:940px){.hero .top2{grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr);gap:52px}.hero .top2 h1{font-size:clamp(48px,5.6vw,68px)}}
+.slip{margin:0;background:#fff;color:#0f1833;border-radius:6px;box-shadow:0 30px 60px -22px rgba(0,0,0,.7);padding:20px 22px 0;font-size:16px;overflow:hidden}
+.slip dl{display:grid;grid-template-columns:auto 1fr;gap:0;margin:0}.slip dt,.slip dd{margin:0;padding:9px 0;border-bottom:1.5px dashed #c6cfe4}.slip dt{color:#51607c;padding-right:18px}.slip dd{font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
+.slip .no{background:#b3151b;color:#fff;margin:18px -22px 0;padding:16px 22px 12px}.slip .no b{display:block;font-size:29px;line-height:1.1;letter-spacing:-.02em;font-weight:820}.slip .no span{display:block;margin-top:6px;font-size:15px}
+.slip figcaption{background:#b3151b;color:#ffe3e4;font-size:13.5px;margin:0 -22px;padding:0 22px 14px}
+.cost{width:100%;border-collapse:collapse;margin:6px 0 20px}.cost th,.cost td{text-align:left;vertical-align:top;padding:14px 16px 14px 0;border-bottom:1px solid var(--line)}.cost th{font-weight:700;width:30%}.cost td:last-child{font-weight:750;text-align:right;padding-right:0;width:24%}.cost tr:first-child>*{border-top:3px solid var(--fg)}
+@media (max-width:560px){.cost th{width:auto}.cost td:nth-child(2){display:none}.cost td:last-child{width:auto}}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer;border:2px solid transparent}
-.btn.primary{background:#ffd60a;color:#141000;font-weight:780;font-size:18px;padding:12px 26px}.btn.primary:hover{background:#ffe352}.btn.ghost{border-color:rgba(255,255,255,.6);color:#fff;background:transparent}
+.btn.primary{background:#ffd60a;color:#141000;font-weight:780;font-size:18px;padding:12px 26px}.btn.primary:hover{background:#ffe352}.btn.ghost{border-color:rgba(255,255,255,.6);color:#fff;background:transparent}.btn.line{border-color:var(--accent);color:var(--accent)}
 .badges{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 0;padding:0;list-style:none}
 .badges li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);padding:6px 12px;border-radius:999px;font-size:14px}
 main section{padding:44px 0 8px}
@@ -366,7 +374,7 @@ const PAGE_JS = `
     var link=function(u,txt){var a=el("a",txt);if(/^https:\\/\\//.test(u||""))a.href=u;a.rel="noopener";return a};
     var show=function(nodes){out.replaceChildren.apply(out,nodes)};
     var render=function(tool,d,r){
-      if(r&&r.structuredContent&&r.structuredContent.x402Version){var p=el("p",(tool==="screen_sanctions"&&input.value.trim()==="Rosneft"?"The exact input \\"Rosneft\\" is reserved for directory crawlers and always asks for payment; try \\"Rosneft Oil\\". ":"No free call is left today from this network. ")+"To keep going, connect a wallet or buy prepaid credit (see Pricing), or use the free company search.");return show([p])}
+      if(r&&r.structuredContent&&r.structuredContent.x402Version){var p=el("p","No free call is left today from this network. To keep going, connect a wallet or buy prepaid credit (see Pricing), or use the free company search.");return show([p])}
       if(r&&r.isError){return show([el("p",(d&&d.message)||"That didn't work. You have not been charged; try again.")])}
       if(tool==="resolve_company"){
         var c=(d&&d.candidates)||[];
@@ -384,7 +392,7 @@ const PAGE_JS = `
       ev.preventDefault();
       var btn=ev.submitter||form.querySelector("button"),tool=btn.getAttribute("data-tool")||"resolve_company",q=input.value.trim();
       if(q.length<2){show([el("p","Type at least two characters.")]);input.focus();return}
-      var args=tool==="resolve_company"?{query:q,limit:5}:{name:q};
+      var args=tool==="resolve_company"?{query:q,limit:5}:{name:q,type:"any"};
       var all=form.querySelectorAll("button");all.forEach(function(b){b.disabled=true});
       show([el("p","Checking\\u2026")]);
       fetch("/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:tool,arguments:args}})})
@@ -437,16 +445,31 @@ ${pageMeta(baseUrl, "/", "Know who you're about to pay: free sanctions check", "
 <a class="skip" href="#main">Skip to content</a>
 <header class="hero"><div class="wrap">
 <nav class="top" aria-label="Main"><a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Counterparty MCP</a>
-<ul><li><a href="/check">Check a name</a></li><li><a href="#tools">Tools</a></li><li><a href="#connect">Connect</a></li><li><a href="#pay">Pricing</a></li><li><a href="/llms-full.txt">Docs</a></li></ul></nav>
+<ul><li><a href="/check">Check a name</a></li><li><a href="#tools">Tools</a></li><li><a href="#connect">Connect</a></li><li><a href="#cost">Prices</a></li><li><a href="/llms-full.txt">Docs</a></li></ul></nav>
+<div class="top2"><div>
 <h1>Know who you're about to pay.</h1>
-<p class="lead">Check any company or person against the ${w.short} sanctions lists and see the reason for every match. Then go deeper: SEC red flags, financials and who owns whom. Free to start, no sign-up, and pay per check${opts.credits ? " by card, PayPal or USDC" : " in USDC"} after that.</p>
+<p class="lead">Type a company or a person. In seconds you see whether they are on the ${w.short} sanctions lists, why the name matched, and a dated record to keep.</p>
 <form class="ask" action="/check" method="get"><input name="name" required minlength="2" maxlength="200" placeholder="Company or person" aria-label="Company or person name to check"><button class="btn primary" type="submit">Check free</button></form>
-<div class="cta"><a class="btn ghost" href="#connect">Connect your AI agent</a><a class="btn ghost" href="#pay">See prices</a></div>
-<ul class="badges" aria-label="Highlights"><li>${w.short} sanctions lists</li><li>SEC EDGAR &amp; GLEIF</li><li>From $0.01 a call</li><li>Charged only on success</li><li>Works in Claude, Cursor and any MCP client</li></ul>
+<div class="cta"><a class="btn ghost" href="/check#list">Check a whole list</a><a class="btn ghost" href="#cost">See prices</a></div>
+</div>
+<figure class="slip"><dl><dt>Pay to</dt><dd>Vostok Example Trading</dd><dt>For</dt><dd>40 pallets of tiles</dd><dt>Amount</dt><dd>USD 48,200.00</dd></dl>
+<div class="no"><b>Stop. Likely match</b><span>This supplier is on a sanctions list.</span></div>
+<figcaption>An example with a made-up company.</figcaption></figure>
+</div>
+<ul class="badges" aria-label="Highlights"><li>${w.short} sanctions lists</li><li>Free to start, no sign-up</li><li>Pay per check, no subscription</li><li>Works in Claude, Cursor and any MCP client</li></ul>
 </div></header>
 <main id="main" class="wrap">
+<section id="cost" aria-labelledby="cost-h">
+<h2 id="cost-h">What a check costs</h2>
+<table class="cost">
+<tr><th scope="row">One name</th><td>The answer, the reason for each match, and a record to print or download.</td><td>${trial > 0 ? `${trial} free a day, then ` : ""}$${PRICES.screen_sanctions.usd.toFixed(2)}</td></tr>
+<tr><th scope="row">A list of up to 25</th><td>Paste your suppliers. The names that need a look come first.</td><td>$${PRICES.screen_sanctions_batch.usd.toFixed(2)}</td></tr>
+<tr><th scope="row">A brief on a US-listed company</th><td>Red-flag filings, late filings, financial ratios, and who owns whom.</td><td>$${PRICES.counterparty_brief.usd.toFixed(2)}</td></tr>
+</table>
+<div class="cta"><a class="btn primary" href="/check">Check a name free</a>${opts.credits ? `<a class="btn line" href="#buy">Buy $5 of credit</a>` : ""}</div>
+</section>
 <section id="try" aria-labelledby="try-h">
-<h2 id="try-h">Try it now</h2>
+<h2 id="try-h">For AI agents and developers: try a call</h2>
 <p class="sub">Search SEC registrants for free${trial > 0 ? `, or run a real sanctions screen with one of your ${trial} free trial calls today` : ""}. No wallet, key or signup.</p>
 <div class="try"><form id="tryform">
 <label for="tryq">Company or person name</label>
@@ -479,7 +502,7 @@ ${panels}
 </div>
 </section>
 <section id="pay" aria-labelledby="pay-h">
-<h2 id="pay-h">Pay per call</h2>
+<h2 id="pay-h">How to pay</h2>
 <ol class="steps">
 <li><strong>Free first</strong><br><code>resolve_company</code> is always free${trial > 0 ? `, and basic tools include ${trial} free calls a day` : ""}.</li>
 <li><strong>Crypto wallet</strong><br>Add <a href="https://github.com/coinbase/payments-mcp">Coinbase Payments MCP</a> or <a href="https://docs.cdp.coinbase.com/ai-agents/coinbase-for-agents/wallet-mcp">Coinbase Wallet MCP</a> with a few dollars of USDC on ${esc(chain)}. Your assistant pays cents per call.</li>
@@ -488,7 +511,7 @@ ${opts.credits ? `<li><strong>Card or PayPal</strong><br>Buy prepaid credit belo
 ${opts.credits ? buyHtml(baseUrl) : ""}
 </section>
 <section aria-labelledby="dev-h">
-<h2 id="dev-h">For agents and developers</h2>
+<h2 id="dev-h">Files for agents and developers</h2>
 <ul>
 <li><a href="/llms.txt">llms.txt</a> and <a href="/llms-full.txt">llms-full.txt</a>: tool docs for agents</li>
 <li><a href="/pricing.json">pricing.json</a> and <a href="/.well-known/x402">/.well-known/x402</a>: machine-readable prices</li>
@@ -517,5 +540,5 @@ export function sitemapXml(base: string): string {
 
 /** Canonical address and link-preview tags, shared by the public pages. */
 export function pageMeta(base: string, path: string, title: string, description: string): string {
-  return `<link rel="canonical" href="${base}${path}"><meta property="og:type" content="website"><meta property="og:site_name" content="Counterparty MCP"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${base}${path}"><meta property="og:image" content="${base}/icon.png"><meta name="twitter:card" content="summary">`;
+  return `<link rel="canonical" href="${base}${path}"><meta property="og:type" content="website"><meta property="og:site_name" content="Counterparty MCP"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${base}${path}"><meta property="og:image" content="${base}/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
 }
