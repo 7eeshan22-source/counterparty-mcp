@@ -138,6 +138,6 @@ export async function downloadOthers(get: (url: string) => Promise<Response>): P
     }
   };
   // The EU file is over 20 MB, too much for a Worker's memory, so only the seed script reads it.
-  const inWorker = globalThis.navigator?.userAgent === "Cloudflare-Workers";
+  const inWorker = (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent === "Cloudflare-Workers";
   return (await Promise.all([load("un", UN_URL, parseUn), load("uk", UK_URL, parseUk), ...(inWorker ? [] : [load("eu", EU_URL, parseEu)])])).flat();
 }
