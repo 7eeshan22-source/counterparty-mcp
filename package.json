@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "gen:docs": "tsx scripts/gen-docs.ts",
-    "seed:ofac": "tsx scripts/seed-ofac.ts && wrangler kv key put ofac:sdn-index:v1 --path .ofac-index.json --binding LEDGER --remote",
+    "seed:ofac": "tsx scripts/seed-ofac.ts && wrangler kv key put ofac:sdn-index:v1 --path .ofac-index.json --binding LEDGER --remote && wrangler kv key put ofac:lists:v1 --path .ofac-lists.json --binding LEDGER --remote",
     "pay:test": "tsx scripts/pay-test.ts",
     "start:stdio": "tsx src/stdio.ts"
   },

@@ -18,6 +18,17 @@ export function normalizeName(s: string): string {
     .trim();
 }
 
+/**
+ * The lists are matched in Latin letters. A name in another script (Arabic, Cyrillic, Chinese), or one made
+ * only of words such as "Company Ltd", leaves nothing to compare, and "no match" would then be false comfort.
+ */
+export function canScreen(s: string): boolean {
+  const all = s.normalize("NFKD").match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+  const latin = s.normalize("NFKD").match(/[A-Za-z0-9]/g)?.length ?? 0;
+  return latin * 2 >= all && normalizeName(s).length >= 2;
+}
+export const CANT_SCREEN = "This name was not checked. Use the spelling in English letters, as on the contract or trade licence, with more than words like Company or Ltd.";
+
 export function jaroWinkler(a: string, b: string): number {
   if (a === b) return 1;
   if (!a.length || !b.length) return 0;
@@ -67,6 +78,50 @@ export function scoreNormalized(q: string, c: string): number {
   const inter = ct.filter((t) => qs.has(t)).length;
   const jacc = inter / new Set([...qt, ...ct]).size;
   return Math.max(jwSorted * 0.85 + jacc * 0.15, jaroWinkler(q, c) * 0.9);
+}
+
+/**
+ * A quick upper limit on scoreNormalized(q, c), so a list of tens of thousands of names can be screened
+ * without running the slow comparison on names that can't reach the threshold. It never rules out a
+ * name that would have reached it: every step below is a bound on the exact score's own parts.
+ */
+export function quickFilter(q: string, threshold: number): (c: string) => boolean {
+  const tokens = [...new Set(q.split(" ").filter(Boolean))];
+  const qc = counts(q);
+  const cc = new Int16Array(37);
+  const la = q.length;
+  return (c) => {
+    const lb = c.length;
+    if (!la || !lb) return false;
+    let shared = 0;
+    // A word repeated in the listed name counts each time, as it does in the exact score.
+    for (const t of tokens) for (let i = c.indexOf(t); i >= 0; i = c.indexOf(t, i + t.length)) shared++;
+    const jacc = shared / tokens.length; // the shared words can't weigh more than this
+    let prefix = 0;
+    while (prefix < 4 && prefix < la && q[prefix] === c[prefix]) prefix++;
+    const reach = (matched: number) => {
+      const jaro = Math.min(1, (matched / la + matched / lb + 1) / 3);
+      const sorted = jaro + 0.4 * (1 - jaro);
+      const plain = jaro + prefix * 0.1 * (1 - jaro);
+      return Math.max(sorted * 0.85 + jacc * 0.15, plain * 0.9) + 1e-9 >= threshold;
+    };
+    if (!reach(Math.min(la, lb))) return false;
+    cc.fill(0);
+    let matched = 0;
+    for (let i = 0; i < lb; i++) {
+      const k = slot(c.charCodeAt(i));
+      if (cc[k]! < qc[k]!) matched++;
+      cc[k]!++;
+    }
+    return reach(matched);
+  };
+}
+/** A-Z, 0-9 and everything else (a space) as 0-36. */
+const slot = (code: number) => (code >= 65 && code <= 90 ? code - 65 : code >= 48 && code <= 57 ? code - 22 : 36);
+function counts(s: string): Int16Array {
+  const n = new Int16Array(37);
+  for (let i = 0; i < s.length; i++) n[slot(s.charCodeAt(i))]!++;
+  return n;
 }
 
 export interface MatchExplanation {

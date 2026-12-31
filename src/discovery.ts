@@ -6,6 +6,7 @@
 import { EXTRA_USDC, acceptedRequirements } from "./payments/x402";
 import type { Env } from "./env";
 import { GUIDES, guideLinks } from "./guides";
+import { listWords } from "./look";
 import { PRICES, type ToolName } from "./pricing";
 import { SERVER_INFO } from "./mcp";
 import { TOPUP_AMOUNTS_USD } from "./payments/credits";
@@ -17,12 +18,12 @@ const TOOL_DOCS: Record<ToolName, { summary: string; args: string; example: stri
     example: "Which SEC registrant is ticker PLTR?",
   },
   screen_sanctions: {
-    summary: "Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists. Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and Treasury source links. Pass previous_hit_ids to re-screen and get a change summary.",
+    summary: "Fuzzy-screen a person/organization name and aliases against the U.S. OFAC SDN and Consolidated (non-SDN) lists, plus the UN Security Council and UK sanctions lists when they are loaded (lists_screened names the lists each result covered). Returns a clear / review / likely_match decision with a recommended action, and scored matches, each explained in plain words, with programs and official source links. Pass previous_hit_ids to re-screen and get a change summary.",
     args: '{"name": "Acme Trading LLC", "type": "entity", "threshold": 0.88}',
     example: "Is 'Rosneft' on the OFAC SDN list?",
   },
   screen_sanctions_batch: {
-    summary: "Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.",
+    summary: "Screen up to 25 names (a supplier, customer or payee list) against the OFAC SDN and non-SDN lists, plus the UN and UK lists when they are loaded, in one call: overall decision, counts, and per-name decisions with explained top matches, attention-needing names first.",
     args: '{"names": ["Rosneft", "Acme Trading LLC", "Globex Corporation"], "type": "entity"}',
     example: "Screen these 20 new suppliers for sanctions before we pay them.",
   },
@@ -80,7 +81,7 @@ export function llmsTxt(baseUrl: string, network: string, extras: string[] = [],
 - Payment: x402 v2 MCP transport, scheme "exact", USDC on ${[network, ...extras].join(" or ")} (the PaymentRequired accepts[] lists one option per network; pay on any one). Unpaid calls to paid tools return isError=true with a PaymentRequired object; retry with params._meta["x402/payment"].
 - Idempotent: retrying the same tool + arguments with the same signed payment returns the original result and does not charge again.
 ${opts.credits ? creditLine(baseUrl) : ""}- You are only charged when the tool succeeds. Upstream errors return isError without settlement.
-- Data sources: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, SEC EDGAR APIs, GLEIF LEI API (all public, official).
+- Data sources: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, UN Security Council and UK sanctions lists when loaded (each result names the lists it covered), SEC EDGAR APIs, GLEIF LEI API (all public, official).
 - Not legal advice; potential matches must be confirmed against the cited source.
 
 ## Tools
@@ -292,12 +293,14 @@ nav.top .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#f
 nav.top img{width:32px;height:32px;border-radius:8px}
 nav.top ul{display:flex;gap:4px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
 nav.top ul a{color:#dbe6ff;text-decoration:none;padding:8px 10px;border-radius:6px;display:inline-block}nav.top ul a:hover{background:rgba(255,255,255,.12)}
-.hero{background:var(--hero);color:#fff;padding-bottom:56px}
-.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.12;margin:28px 0 14px;max-width:760px;letter-spacing:-.02em}
+.hero{background:radial-gradient(900px 480px at 88% -10%,#3a5bff 0,transparent 62%),linear-gradient(160deg,#0a1130 0,#14238a 100%);color:#fff;padding-bottom:56px}
+.hero .ask{display:flex;background:#fff;border-radius:16px;padding:8px;max-width:720px;margin:0 0 18px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6)}.hero .ask input{flex:1 1 200px;min-width:0;border:0;background:transparent;color:#0f1833;font:600 19px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 16px}.hero .ask input::placeholder{color:#5f6b84;font-weight:450}.hero .ask input:focus{outline:none}.hero .ask:focus-within{outline:4px solid #ffd60a;outline-offset:2px}
+@media (max-width:560px){.hero .ask{flex-direction:column;gap:6px}}
+.hero h1{font-size:clamp(38px,7.4vw,76px);line-height:1;margin:34px 0 16px;max-width:900px;letter-spacing:-.036em;font-weight:830;text-wrap:balance}
 .hero p.lead{font-size:clamp(17px,2.2vw,20px);color:#dbe6ff;max-width:700px;margin:0 0 26px}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer;border:2px solid transparent}
-.btn.primary{background:#fff;color:#0c1f4a}.btn.ghost{border-color:rgba(255,255,255,.6);color:#fff;background:transparent}
+.btn.primary{background:#ffd60a;color:#141000;font-weight:780;font-size:18px;padding:12px 26px}.btn.primary:hover{background:#ffe352}.btn.ghost{border-color:rgba(255,255,255,.6);color:#fff;background:transparent}
 .badges{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 0;padding:0;list-style:none}
 .badges li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);padding:6px 12px;border-radius:999px;font-size:14px}
 main section{padding:44px 0 8px}
@@ -344,7 +347,7 @@ const BUY_CSS = `
 .buy .amounts input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .buy .amounts input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
 .buy .pay{display:flex;flex-wrap:wrap;gap:10px}
-.buy button.card{background:var(--accent);color:var(--accent-fg)}.buy button.pp{background:transparent;color:var(--accent)}
+.buy button.card{background:#ffd60a;border-color:#ffd60a;color:#141000;font-size:17px;padding:10px 24px}.buy button.pp{background:transparent;color:var(--accent)}
 .buy button:disabled{opacity:.6;cursor:wait}
 .buy .key{margin-top:12px;font-size:14px}.buy .key input{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;width:100%;max-width:420px;padding:8px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--fg)}
 .buy .msg{min-height:1.4em;margin:10px 0 0;font-size:14px}`;
@@ -405,7 +408,8 @@ const PAGE_JS = `
 })();`;
 
 /** Human-readable landing page for developers, buyers and directory reviewers. */
-export function landingHtml(baseUrl: string, network: string, extras: string[] = [], opts: { credits?: boolean; trialPerDay?: number } = {}): string {
+export function landingHtml(baseUrl: string, network: string, extras: string[] = [], opts: { credits?: boolean; trialPerDay?: number; lists?: readonly string[] } = {}): string {
+  const w = listWords(opts.lists);
   const primary = network === "eip155:8453" ? "Base" : network === "eip155:84532" ? "Base Sepolia (testnet)" : network;
   const chain = [primary, ...extras.map((n) => EXTRA_USDC[n]?.label ?? n)].join(", ");
   const trial = opts.trialPerDay ?? 0;
@@ -424,20 +428,21 @@ export function landingHtml(baseUrl: string, network: string, extras: string[] =
     .join("\n");
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Counterparty MCP: sanctions and company checks for AI agents, paid per call</title>
-<meta name="description" content="Check a company before your agent pays it: OFAC sanctions screening with explained decisions, batch screening, SEC red flags, financials and LEI ownership. From $0.01 per call, charged only on success.">
-${pageMeta(baseUrl, "/", "Counterparty MCP: check a company before your agent pays it", "OFAC sanctions screening with a reason for every match, batch checks, SEC red flags, financials and LEI ownership. Paid per call.")}
+<title>Sanctions and company checks for people and AI agents | Counterparty MCP</title>
+<meta name="description" content="Check a company or person against the ${w.short} sanctions lists before you pay. See why each name matched and keep a dated record. Free, no sign-up.">
+${pageMeta(baseUrl, "/", "Know who you're about to pay: free sanctions check", "Sanctions lists with a reason for every match, whole supplier lists, SEC red flags, financials and LEI ownership. Free to try.")}
 <meta name="theme-color" content="#0c1f4a">
 <link rel="icon" href="/icon.png">
 <style>${PAGE_CSS}${opts.credits ? BUY_CSS : ""}</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="hero"><div class="wrap">
 <nav class="top" aria-label="Main"><a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Counterparty MCP</a>
-<ul><li><a href="#try">Try it</a></li><li><a href="#tools">Tools</a></li><li><a href="#connect">Connect</a></li><li><a href="#pay">Pricing</a></li><li><a href="/llms-full.txt">Docs</a></li></ul></nav>
-<h1>Check a company before your agent pays it.</h1>
-<p class="lead">Sanctions screening with a clear decision and the reason behind every match, batch checks for supplier lists, SEC red flags, financials and LEI ownership. Official public data, paid per call${opts.credits ? " in USDC or from card/PayPal credit" : " in USDC"}. No signup.</p>
-<div class="cta"><a class="btn primary" href="/check">Check a company in your browser</a><a class="btn ghost" href="#try">Try it free</a><a class="btn ghost" href="#connect">Connect in one minute</a></div>
-<ul class="badges" aria-label="Highlights"><li>U.S. Treasury OFAC SDN + non-SDN lists</li><li>SEC EDGAR &amp; GLEIF</li><li>From $0.01 a call</li><li>Charged only on success</li><li>Works in Claude, Cursor and any MCP client</li></ul>
+<ul><li><a href="/check">Check a name</a></li><li><a href="#tools">Tools</a></li><li><a href="#connect">Connect</a></li><li><a href="#pay">Pricing</a></li><li><a href="/llms-full.txt">Docs</a></li></ul></nav>
+<h1>Know who you're about to pay.</h1>
+<p class="lead">Check any company or person against the ${w.short} sanctions lists and see the reason for every match. Then go deeper: SEC red flags, financials and who owns whom. Free to start, no sign-up, and pay per check${opts.credits ? " by card, PayPal or USDC" : " in USDC"} after that.</p>
+<form class="ask" action="/check" method="get"><input name="name" required minlength="2" maxlength="200" placeholder="Company or person" aria-label="Company or person name to check"><button class="btn primary" type="submit">Check free</button></form>
+<div class="cta"><a class="btn ghost" href="#connect">Connect your AI agent</a><a class="btn ghost" href="#pay">See prices</a></div>
+<ul class="badges" aria-label="Highlights"><li>${w.short} sanctions lists</li><li>SEC EDGAR &amp; GLEIF</li><li>From $0.01 a call</li><li>Charged only on success</li><li>Works in Claude, Cursor and any MCP client</li></ul>
 </div></header>
 <main id="main" class="wrap">
 <section id="try" aria-labelledby="try-h">
@@ -493,7 +498,7 @@ ${opts.credits ? buyHtml(baseUrl) : ""}
 </section>
 </main>
 <footer><div class="wrap">
-<p>Data: U.S. Treasury OFAC SDN and Consolidated (non-SDN) lists, SEC EDGAR, GLEIF. Results are informational screening, not legal advice; confirm potential matches against the cited source. Guides: ${guideLinks()}. Rate limit: 60 requests a minute per client.</p>
+<p>Data: ${w.long} sanctions lists, SEC EDGAR, GLEIF. Results are informational screening, not legal advice; confirm potential matches against the cited source. Guides: ${guideLinks()}. Rate limit: 60 requests a minute per client.</p>
 </div></footer>
 <script>${PAGE_JS}</script>
 ${opts.credits ? `<script>${BUY_JS}</script>` : ""}

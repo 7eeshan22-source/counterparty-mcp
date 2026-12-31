@@ -3,3 +3,4 @@ node_modules
 .wrangler
 dist
 .ofac-index.json
+.ofac-lists.json
