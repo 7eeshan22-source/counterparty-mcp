@@ -268,7 +268,7 @@ function buyHtml(baseUrl: string): string {
 <p>Buy prepaid credit and get an access key. Each successful call takes its listed price from the credit, the same prices as above. Failed calls are free.</p>
 <fieldset class="amounts"><legend class="sr">Amount</legend>${amounts}</fieldset>
 <div class="pay"><button type="submit" class="card" value="card">Pay with card</button><button type="submit" class="pp" value="paypal">Pay with PayPal</button></div>
-<p><small>Card checkout runs on PayPal's secure page; you don't need a PayPal account.</small></p>
+<p><small>Card checkout runs on PayPal's secure page; you don't need a PayPal account. One payment, no subscription. A question before or after you buy? <a href="mailto:7eeshan.22@gmail.com?subject=Counterparty%20MCP">7eeshan.22@gmail.com</a></small></p>
 <details class="key"><summary>Add credit to a key you already have</summary><p><input id="buykey" name="key" autocomplete="off" spellcheck="false" placeholder="cpk_..." aria-label="Your access key"></p></details>
 <p class="msg" id="buymsg" role="status"></p>
 </form>
