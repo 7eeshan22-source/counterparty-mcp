@@ -10,7 +10,7 @@ import { canScreen, quickFilter, scoreNormalized } from "../src/data/match";
 import { screenBatch } from "../src/data/screening";
 import { _resetSdnCache, downloadSdn, LISTS_KV_KEY, refreshSdnIndex, screen } from "../src/data/ofac";
 
-const fx = (n: string) => readFileSync(fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url)), "utf8");
+const fx = (n: string) => readFileSync(fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url).href), "utf8");
 /** Answers each list's file by its name in the address; anything not given is a 404. */
 const host = (over: Record<string, () => Response> = {}) => (async (u: string) => {
   const files: Record<string, () => Response> = {
