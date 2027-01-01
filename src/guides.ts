@@ -5,17 +5,22 @@
  */
 import { pageMeta } from "./discovery";
 import { band, listWords, LOOK_CSS } from "./look";
+import { askHtml, IBAN_LENGTH, ibanHtml, mailHtml, signsHtml, toolsEnd } from "./payCheck";
 import { PRICES } from "./pricing";
 
 interface Guide {
   title: string;
   h1: string;
   desc: string;
+  /** One line for lists of guides. */
+  card: string;
   intro: string;
   /** Section title, then rows of [bold part, sentence]. */
   sections: [string, [string, string][]][];
   faq: [string, string][];
   extra?: string;
+  /** A tool that runs on the page itself, in place of the name box. */
+  tool?: "iban" | "signs";
 }
 
 const CHECKLIST: [string, string][] = [
@@ -49,6 +54,7 @@ export const GUIDES: Record<string, Guide> = {
     title: "How to check a supplier for sanctions, free",
     h1: "Check a supplier for sanctions before you pay",
     desc: "Check whether a supplier or client is on the official sanctions lists, OFAC included, free and without an account, and keep a dated record of the check.",
+    card: "Four steps, and what a name check can miss",
     intro: "A payment to a sanctioned company can be frozen by your bank and can bring a fine. The check takes less than a minute, and the record you keep matters as much as the answer.",
     sections: [
       ["Four steps", [
@@ -73,6 +79,7 @@ export const GUIDES: Record<string, Guide> = {
     title: "Sanctions check for suppliers in Oman and the UAE",
     h1: "Checking a supplier in Oman or the UAE for sanctions",
     desc: "Which sanctions lists matter for a company in Oman or the UAE, how to check a supplier's name free, and what the local rules say to do about a match.",
+    card: "Which lists count here, and what the local rules say",
     intro: "Banks check the names on a payment. If your supplier turns out to be listed, the payment can be stopped and the goods with it. Look before you order.",
     sections: [
       ["Which lists matter here", [
@@ -102,9 +109,10 @@ export const GUIDES: Record<string, Guide> = {
     title: "Supplier due diligence checklist, free download",
     h1: "Supplier due diligence checklist for a small business",
     desc: "A short supplier due diligence checklist you can download for Excel: identity, ownership, sanctions, bank details, standing and contract. No email needed.",
+    card: "Thirteen things to check, as a sheet for Excel",
     intro: "Thirteen checks to make before you sign with a new supplier. Do them once, write down what you found, and you can show later that you were careful.",
     sections: [["The checklist", CHECKLIST.map(([a, b]) => [a, b] as [string, string])]],
-    extra: `<p style="margin-top:26px"><a class="go dl" href="/files/supplier-checklist.csv" download>Download it for Excel</a> No email, no account.</p>`,
+    extra: `<p class="acts" style="margin-bottom:10px"><a class="btn" href="/files/supplier-checklist.csv" download>Download it for Excel</a> No email, no account.</p>`,
     faq: [
       ["How much checking is enough?", "Match it to the risk. A local stationery shop needs a minute. A first order from abroad, paid in advance, deserves the whole list."],
       ["How often should I repeat it?", "Once a year for the suppliers you pay most, and at once when the owner, the bank account or the country changes."],
@@ -115,6 +123,7 @@ export const GUIDES: Record<string, Guide> = {
     title: "Possible sanctions match: what to do next",
     h1: "You found a possible sanctions match. What now?",
     desc: "A name matched a sanctions list. How to tell a false match from a real one, what to write down, and when to stop and get advice.",
+    card: "How to tell a real match from a namesake",
     intro: "Don't panic, and don't pay yet. Most matches turn out to be someone else with a similar name.",
     sections: [
       ["Tell them apart", [
@@ -139,12 +148,69 @@ export const GUIDES: Record<string, Guide> = {
       ["Can I ignore a match below 90%?", "No. Spelling differs between alphabets, so a lower score can still be the right name. Compare the details each time."],
     ],
   },
+  "/iban-checker": {
+    title: "IBAN checker: is the number right, and which country?",
+    h1: "Check an IBAN before you send the money",
+    desc: "Type an IBAN and see at once whether it is written correctly and which country the bank is in. Free, no sign-up, and the number never leaves the page.",
+    card: "Mistyped digits, and a bank in the wrong country",
+    intro: "One wrong digit can send a payment back, or astray. A bank in the wrong country can mean it was never your supplier's account.",
+    tool: "iban",
+    sections: [
+      ["What this checks", [
+        ["The country", "The first two letters say where the account is. It is compared with the country you picked for the supplier."],
+        ["The length", `Every country has its own. Oman and the UAE use 23 characters, Saudi Arabia 24, Germany and the UK 22. ${Object.keys(IBAN_LENGTH).length} countries are covered.`],
+        ["The check digits", "The third and fourth characters are worked out from all the others, so nearly every typing mistake shows."],
+      ]],
+      ["What no checker can tell you", [
+        ["Whose account it is", "A thief's IBAN is written correctly too. Call the supplier on a number you already had and have them read it out."],
+        ["Whether it is open", "Only the bank knows. If a payment comes back, ask the supplier again by phone, not by email."],
+        ["Whether the name fits", "Many banks compare the name with the account when you pay. If yours shows a warning, stop and ask."],
+      ]],
+    ],
+    faq: [
+      ["Do you keep the number?", "No. The check runs in your browser and nothing is sent."],
+      ["My supplier says they have no IBAN. Is that normal?", "Yes in the US, China, India, Canada, Australia and many other places. They use an account number with a SWIFT, routing or branch code. Confirm those by phone as well."],
+      ["The number is right but the country isn't. Is it fraud?", "Not always. Some companies do bank abroad. It is still the most useful question to ask before a first payment."],
+    ],
+  },
+  "/invoice-fraud-check": {
+    title: "Is this invoice email a fraud? A one-minute check",
+    h1: "The supplier's bank details have changed. Really?",
+    desc: "Tick what you see in the email and find out whether to hold the payment. With an example to compare and a reply you can copy. Free, no sign-up.",
+    card: "Seven signs to tick, and a reply you can copy",
+    intro: "Sometimes it's true, and sometimes it's a thief writing in your supplier's name. Take a minute before you act on it.",
+    tool: "signs",
+    sections: [
+      ["Before you pay", [
+        ["Call them", "Use the number on an old invoice, the contract or your own phone. Never one from the message."],
+        ["Have them read it out", "Ask for the account number and compare it yourself. Don't read it to them first."],
+        ["Two people", "For a new or changed account, have a second person agree before the money goes."],
+        ["Write it down", "Who you called, when, and what they said. The record on the home page has room for it."],
+      ]],
+      ["If the money has already gone", [
+        ["Call your bank now", "Ask them to recall the payment and to warn the bank that received it. The first hours matter most."],
+        ["Tell the real supplier", "Their mailbox, or yours, may have been broken into."],
+        ["Report it to the police", "Your bank and insurer will ask for the report number."],
+      ]],
+    ],
+    faq: [
+      ["The email came from the supplier's real address. Is it safe?", "No. Thieves often get into a real mailbox and wait for an invoice. A call is the only proof."],
+      ["Won't a supplier be offended if I call?", "Honest ones are glad, because it protects their money too."],
+      ["Do you see what I tick?", "No. It stays on the page."],
+    ],
+  },
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function guideLinks(except = ""): string {
-  return Object.entries(GUIDES).filter(([p]) => p !== except).map(([p, g]) => `<a href="${p}">${esc(g.h1)}</a>`).join(" · ");
+/** The end of every public page. */
+export function foot(long: string): string {
+  const g = Object.entries(GUIDES).map(([p, x]) => `<li><a href="${p}">${esc(x.h1)}</a></li>`).join("");
+  return `<footer class="foot dark"><div class="in"><div><p class="b">Know who you’re about to pay.</p>
+<p><small>Data: ${long} sanctions lists, SEC EDGAR and GLEIF. Results are informational screening, not legal advice. Confirm a possible match against the official record.</small></p>
+<p><small>Questions: <a href="mailto:7eeshan.22@gmail.com?subject=Counterparty%20MCP">7eeshan.22@gmail.com</a></small></p></div>
+<div><h3>Free checks and prices</h3><ul><li><a href="/check">A name</a></li><li><a href="/check#list">A list of names</a></li><li><a href="/#cost">Prices</a></li><li><a href="/#developers">For agents and developers</a></li></ul></div>
+<div><h3>Guides</h3><ul>${g}</ul></div></div></footer>`;
 }
 
 export function guideHtml(baseUrl: string, path: string, lists?: readonly string[]): string {
@@ -153,33 +219,36 @@ export function guideHtml(baseUrl: string, path: string, lists?: readonly string
   const faq = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: g.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [["Counterparty MCP", "/"], [g.h1, path]].map(([name, p], i) => ({ "@type": "ListItem", position: i + 1, name, item: baseUrl + p })) };
   const updated = new Date(GUIDES_UPDATED).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const rows = (r: [string, string][]) => `<dl>${r.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>`;
+  const next = Object.entries(GUIDES).filter(([p]) => p !== path).slice(0, 4).map(([p, x]) => `<li><a href="${p}"><b>${esc(x.h1)}</b><span>${esc(x.card)}</span></a></li>`).join("");
+  const rows = (r: [string, string][]) => `<dl class="rows">${r.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>`;
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(g.title)} · Counterparty MCP</title>
 <meta name="description" content="${esc(g.desc)}">
 ${pageMeta(baseUrl, path, esc(g.title), esc(g.desc))}
-<link rel="icon" href="/icon.png">
-<style>${LOOK_CSS}
-main{padding:22px 0 60px}main.in{max-width:920px}h2{font-size:clamp(23px,3.2vw,30px);line-height:1.15;letter-spacing:-.02em;margin:46px 0 10px}
-dl{display:grid;grid-template-columns:minmax(150px,250px) 1fr;margin:0;border-top:3px solid var(--fg)}dt,dd{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}dt{font-weight:720;padding-right:18px}
-@media (max-width:560px){dl{grid-template-columns:1fr}dt{border-bottom:0;padding-bottom:0}}
-.end{background:var(--card);border-radius:18px;padding:22px 24px;margin-top:46px}.end h2{margin-top:0}
-.dl{margin-right:12px}small{color:var(--muted)}
-</style>
+<meta name="theme-color" content="#f6bb2f">
+<link rel="icon" href="/icon.png"><link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<style>${LOOK_CSS}</style>
 <script type="application/ld+json">${JSON.stringify(faq).replace(/</g, "\\u003c")}</script>
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, "\\u003c")}</script>
 </head><body>
-${band(esc(g.h1), esc(g.intro), `<form class="ask" action="/check" method="get"><input name="name" required minlength="2" maxlength="200" placeholder="Company or person" aria-label="Company or person name"><button class="go" type="submit">Check free</button></form>
-<p class="under">Checks the ${w.short} lists. No sign-up. A few free checks a day.</p>`)}
-<main class="in">
+<a class="skip" href="#main">Skip to content</a>
+${band(esc(g.h1), esc(g.intro), g.tool ? "" : `<form class="quick" action="/check" method="get"><input name="name" required minlength="2" maxlength="200" placeholder="Company or person" aria-label="Company or person name"><button class="btn" type="submit">Check free</button></form>
+<p class="small">Checks the ${w.short} lists. No sign-up. A few free checks a day.</p>`)}
+<main id="main">
+${g.tool === "iban" ? `<section class="sec lil" aria-label="IBAN checker"><div class="in" style="max-width:860px">${ibanHtml()}</div></section>` : ""}${g.tool === "signs" ? `<section class="sec lil" aria-label="Warning signs"><div class="in"><div class="two at">${signsHtml()}<div style="display:grid;gap:30px">${mailHtml()}${askHtml()}</div></div></div></section>` : ""}
+<section class="sec"><div class="in">
 ${g.extra ?? ""}
-${g.sections.map(([t, r]) => `<h2>${esc(t)}</h2>${rows(r)}`).join("\n")}
-<h2>Questions</h2>${rows(g.faq)}
-<div class="end"><h2>A whole list of suppliers?</h2>
-<p>On the <a href="/check">check page</a> you can paste up to 25 names and get one record for all of them, for $${PRICES.screen_sanctions_batch.usd.toFixed(2)} from prepaid credit.</p>
-<a class="go" href="/check#list">Check a list</a></div>
-<p>Read next: ${guideLinks(path)}</p>
-<p><small>Updated <time datetime="${GUIDES_UPDATED}">${updated}</time>. General information from public sources (official sanctions lists), not legal advice.</small></p>
-</main></body></html>`;
+${g.sections.map(([t, r]) => `<h2 class="gh">${esc(t)}</h2>${rows(r)}`).join("\n")}
+<h2 class="gh">Questions</h2>${rows(g.faq)}
+<p class="small" style="margin-top:22px">Updated <time datetime="${GUIDES_UPDATED}">${updated}</time>. General information from public sources, not legal advice.</p>
+</div></section>
+<section class="sec lil"><div class="in"><div class="two at"><div><h2>${g.tool ? "Check the name too" : "A whole list of suppliers?"}</h2>
+<p class="sub">${g.tool ? `See whether the company is on the ${w.short} sanctions lists. Free, with a record to keep.` : `Paste up to 25 names and get one record for all of them, for $${PRICES.screen_sanctions_batch.usd.toFixed(2)} from prepaid credit.`}</p>
+<p style="margin-top:24px"><a class="btn" href="${g.tool ? "/check" : "/check#list"}">${g.tool ? "Check a name free" : "Check a list"}</a></p></div>
+<div><h3>Read next</h3><ul class="guides" style="grid-template-columns:minmax(0,1fr);margin-top:12px">${next}</ul></div></div></div></section>
+</main>
+${foot(w.long)}
+${g.tool ? toolsEnd() : ""}
+</body></html>`;
 }

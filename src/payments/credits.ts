@@ -14,6 +14,7 @@
  * A call reserves its price before it runs and gets it back if it fails, so simultaneous calls
  * can never spend more than the balance.
  */
+import { LOOK_CSS, nav } from "../look";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Env } from "../env";
 import { PRICES, type ToolName } from "../pricing";
@@ -267,25 +268,21 @@ export function topupResultHtml(base: string, o: TopupOutcome): string {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · Counterparty MCP</title><meta name="robots" content="noindex"><link rel="icon" href="/icon.png">
 <style>
-:root{color-scheme:light dark;--fg:#14213d;--muted:#5c677d;--bg:#fff;--card:#f4f6fa;--accent:#0f2b5c}
-@media (prefers-color-scheme:dark){:root{--fg:#e8ecf3;--muted:#9aa5b8;--bg:#0d1420;--card:#162033;--accent:#8fb4ff}}
-body{font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--fg);background:var(--bg);margin:0}
-main{max-width:680px;margin:0 auto;padding:48px 20px}h1{font-size:26px;margin:0 0 8px}
-pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}pre{background:var(--card);padding:14px;border-radius:8px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
-a{color:var(--accent)}small{color:var(--muted)}#keybox{display:none}
-</style></head><body><main>
+${LOOK_CSS}
+.done{max-width:780px;margin:0 auto;padding:10px 20px 80px}.done h1{font-size:clamp(32px,5vw,52px);margin:30px 0 16px}.done h2{font-size:27px;margin:34px 0 8px}.done p{margin:12px 0}
+pre{font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;background:#1a0724;color:#f3e9f8;padding:16px 18px;border-radius:5px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 14px}#keybox{display:none}
+</style></head><body><header class="saf"><div class="in">${nav()}</div></header><main class="done">
 <h1>${esc(title)}</h1>
 <p>${detail}</p>
 <div id="keybox">
 <h2>Your access key</h2>
 <p>Keep it somewhere safe. It is the only way to spend this credit, and we can't show it again.</p>
-<pre id="key"></pre><button type="button" id="copy">Copy key</button>
+<pre id="key"></pre><button type="button" class="btn" id="copy">Copy key</button>
 <h2>Add it to your assistant</h2>
 <pre id="cfg"></pre>
 <p><small>Or send <code>Authorization: Bearer &lt;key&gt;</code> on <code>/mcp</code> or <code>/x402/&lt;tool&gt;</code>. Each successful call takes its listed price from the credit. Failed calls are free.</small></p>
 </div>
-<p><a href="/check"><b>Check a company now →</b></a> · <a href="/">Back to Counterparty MCP</a></p>
+<p class="acts"><a class="btn gold" href="/check">Check a name now</a><a class="btn line" href="/">Back to the home page</a></p>
 <script>
 (function(){
   var hint=${hint}, key=null;

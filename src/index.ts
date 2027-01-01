@@ -9,6 +9,7 @@ import { checkHtml } from "./checkPage";
 import { GUIDES, checklistCsv, guideHtml } from "./guides";
 import { robotsTxt, sitemapXml, landingHtml, llmsFullTxt, llmsTxt, pricingJson, registryServerJson, x402Manifest } from "./discovery";
 import { ICON_PNG_BASE64 } from "./icon";
+import { FONTS } from "./fonts";
 import { SHARE_PNG_BASE64 } from "./share";
 import { sha256Hex } from "./payments/paywall";
 import { LISTS_KV_KEY, refreshSdnIndex } from "./data/ofac";
@@ -233,6 +234,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
             headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...CORS },
           });
         default:
+          if (Object.hasOwn(FONTS, url.pathname)) {
+            return new Response(Uint8Array.from(atob(FONTS[url.pathname]!), (c) => c.charCodeAt(0)), { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } });
+          }
           if (Object.hasOwn(GUIDES, url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
             return new Response(guideHtml(base, url.pathname, await loadedLists(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
           }

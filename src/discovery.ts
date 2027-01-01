@@ -5,8 +5,10 @@
  */
 import { EXTRA_USDC, acceptedRequirements } from "./payments/x402";
 import type { Env } from "./env";
-import { GUIDES, GUIDES_UPDATED, guideLinks } from "./guides";
-import { listWords } from "./look";
+import { BATCH_MAX_NAMES } from "./data/screening";
+import { foot, GUIDES, GUIDES_UPDATED } from "./guides";
+import { listWords, LOOK_CSS, nav } from "./look";
+import { chequeHtml, fileHtml, askHtml, ibanHtml, listHtml, mailHtml, signsHtml, toolsEnd } from "./payCheck";
 import { PRICES, type ToolName } from "./pricing";
 import { SERVER_INFO } from "./mcp";
 import { TOPUP_AMOUNTS_USD } from "./payments/credits";
@@ -260,105 +262,34 @@ const BUY_JS = `
 const creditLine = (baseUrl: string) =>
   `- No wallet: buy prepaid credit with a card or PayPal at ${baseUrl}/#buy, then send "Authorization: Bearer cpk_..." on /mcp or /x402/<tool>. Each successful call takes its listed price from the credit; failed calls are free. Check the balance with GET ${baseUrl}/v1/balance.\n`;
 
-function buyHtml(baseUrl: string): string {
+function buyHtml(): string {
   const amounts = TOPUP_AMOUNTS_USD.map(
     (a) => `<label><input type="radio" name="amount" value="${a}"${a === 10 ? " checked" : ""}><span>$${a}</span></label>`,
   ).join("");
-  return `<h3 id="buy">No crypto wallet? Pay with a card or PayPal</h3>
-<form class="buy" id="buyform">
-<p>Buy prepaid credit and get an access key. Each successful call takes its listed price from the credit, the same prices as above. Failed calls are free.</p>
+  return `<div class="buy" id="buy"><div><h3>Buy credit once. Use it when you need it.</h3>
+<p>Each check that works takes its listed price from your credit. One that fails is free. One payment, no subscription.</p>
+<p class="small">A question before or after you buy? <a href="mailto:7eeshan.22@gmail.com?subject=Counterparty%20MCP">7eeshan.22@gmail.com</a></p></div>
+<form id="buyform">
 <fieldset class="amounts"><legend class="sr">Amount</legend>${amounts}</fieldset>
-<div class="pay"><button type="submit" class="card" value="card">Pay with card</button><button type="submit" class="pp" value="paypal">Pay with PayPal</button></div>
-<p><small>Card checkout runs on PayPal's secure page; you don't need a PayPal account. One payment, no subscription. A question before or after you buy? <a href="mailto:7eeshan.22@gmail.com?subject=Counterparty%20MCP">7eeshan.22@gmail.com</a></small></p>
+<div class="acts"><button type="submit" class="btn" value="card">Pay with card</button><button type="submit" class="btn line" value="paypal">Pay with PayPal</button></div>
+<p class="small">Card checkout runs on PayPal's secure page. You don't need a PayPal account.</p>
 <details class="key"><summary>Add credit to a key you already have</summary><p><input id="buykey" name="key" autocomplete="off" spellcheck="false" placeholder="cpk_..." aria-label="Your access key"></p></details>
 <p class="msg" id="buymsg" role="status"></p>
-</form>
-<p>Then connect with your key as a header:</p>
-<pre>${esc(JSON.stringify({ mcpServers: { counterparty: { type: "http", url: `${baseUrl}/mcp`, headers: { Authorization: "Bearer cpk_..." } } } }, null, 2))}</pre>`;
+</form></div>`;
 }
 
-
-const PAGE_CSS = `
-:root{color-scheme:light dark;--fg:#0f1b33;--muted:#53607a;--bg:#ffffff;--card:#f3f6fb;--line:#dfe5ef;--accent:#1a4fd6;--accent-fg:#fff;--ok:#0d7a43;--warn:#9a5b00;--bad:#b42318;--hero:linear-gradient(135deg,#0c1f4a 0%,#1a4fd6 60%,#2f7cf6 100%)}
-@media (prefers-color-scheme:dark){:root{--fg:#e9eef7;--muted:#a3aec2;--bg:#0b1220;--card:#131d31;--line:#24314b;--accent:#8fb4ff;--accent-fg:#0b1220;--ok:#5fd39a;--warn:#f3b95f;--bad:#ff8a80;--hero:linear-gradient(135deg,#0a1630 0%,#15306e 60%,#1f4fb0 100%)}}
-*{box-sizing:border-box}
-body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg);margin:0}
-a{color:var(--accent)}a:hover{text-decoration-thickness:2px}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
-.skip{position:absolute;left:-9999px;top:8px;background:var(--bg);padding:8px 12px;border-radius:6px;z-index:10}.skip:focus{left:8px}
-.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-nav.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;flex-wrap:wrap}
-nav.top .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#fff;text-decoration:none}
-nav.top img{width:32px;height:32px;border-radius:8px}
-nav.top ul{display:flex;gap:4px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
-nav.top ul a{color:#dbe6ff;text-decoration:none;padding:8px 10px;border-radius:6px;display:inline-block}nav.top ul a:hover{background:rgba(255,255,255,.12)}
-.hero{background:radial-gradient(900px 480px at 88% -10%,#3a5bff 0,transparent 62%),linear-gradient(160deg,#0a1130 0,#14238a 100%);color:#fff;padding-bottom:56px}
-.hero .ask{display:flex;background:#fff;border-radius:16px;padding:8px;max-width:720px;margin:0 0 18px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6)}.hero .ask input{flex:1 1 200px;min-width:0;border:0;background:transparent;color:#0f1833;font:600 19px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 16px}.hero .ask input::placeholder{color:#5f6b84;font-weight:450}.hero .ask input:focus{outline:none}.hero .ask:focus-within{outline:4px solid #ffd60a;outline-offset:2px}
-@media (max-width:560px){.hero .ask{flex-direction:column;gap:6px}.hero .ask input{flex:none;width:100%}}
-.hero h1{font-size:clamp(38px,7.4vw,76px);line-height:1;margin:34px 0 16px;max-width:900px;letter-spacing:-.036em;font-weight:830;text-wrap:balance}
-.hero p.lead{font-size:clamp(17px,2.2vw,20px);color:#dbe6ff;max-width:700px;margin:0 0 26px}
-.hero .top2{display:grid;grid-template-columns:minmax(0,1fr);gap:34px;align-items:center}
-@media (min-width:940px){.hero .top2{grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr);gap:52px}.hero .top2 h1{font-size:clamp(48px,5.6vw,68px)}}
-.slip{margin:0;background:#fff;color:#0f1833;border-radius:6px;box-shadow:0 30px 60px -22px rgba(0,0,0,.7);padding:20px 22px 0;font-size:16px;overflow:hidden}
-.slip dl{display:grid;grid-template-columns:auto 1fr;gap:0;margin:0}.slip dt,.slip dd{margin:0;padding:9px 0;border-bottom:1.5px dashed #c6cfe4}.slip dt{color:#51607c;padding-right:18px}.slip dd{font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
-.slip .no{background:#b3151b;color:#fff;margin:18px -22px 0;padding:16px 22px 12px}.slip .no b{display:block;font-size:29px;line-height:1.1;letter-spacing:-.02em;font-weight:820}.slip .no span{display:block;margin-top:6px;font-size:15px}
-.slip figcaption{background:#b3151b;color:#ffe3e4;font-size:13.5px;margin:0 -22px;padding:0 22px 14px}
-.cost{width:100%;border-collapse:collapse;margin:6px 0 20px}.cost th,.cost td{text-align:left;vertical-align:top;padding:14px 16px 14px 0;border-bottom:1px solid var(--line)}.cost th{font-weight:700;width:30%}.cost td:last-child{font-weight:750;text-align:right;padding-right:0;width:24%}.cost tr:first-child>*{border-top:3px solid var(--fg)}
-@media (max-width:560px){.cost th{width:auto}.cost td:nth-child(2){display:none}.cost td:last-child{width:auto}}
-.cta{display:flex;gap:12px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer;border:2px solid transparent}
-.btn.primary{background:#ffd60a;color:#141000;font-weight:780;font-size:18px;padding:12px 26px}.btn.primary:hover{background:#ffe352}.btn.ghost{border-color:rgba(255,255,255,.6);color:#fff;background:transparent}.btn.line{border-color:var(--accent);color:var(--accent)}
-.badges{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 0;padding:0;list-style:none}
-.badges li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);padding:6px 12px;border-radius:999px;font-size:14px}
-main section{padding:44px 0 8px}
-h2{font-size:clamp(22px,3vw,28px);margin:0 0 8px;letter-spacing:-.01em}
-.sub{color:var(--muted);margin:0 0 22px;max-width:720px}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
-.tool{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
-.tool h3{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
-.tool h3 code{font-size:15px}.tool p{margin:0;color:var(--muted);font-size:15px}
-.price{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;padding:2px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
-.tag{display:inline-block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-top:10px}
-.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px 18px 62px;position:relative}
-.steps li::before{content:counter(s);position:absolute;left:18px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700}
-.try{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
-.try form{display:flex;gap:10px;flex-wrap:wrap}
-.try label{flex-basis:100%;font-weight:600}
-.try input{flex:1 1 260px;min-height:44px;font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
-.try button,.buy button,.copy{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;cursor:pointer;border:2px solid var(--accent)}
-.try button{background:var(--accent);color:var(--accent-fg)}.try button.alt{background:transparent;color:var(--accent)}
-.try button:disabled{opacity:.6;cursor:wait}
-.out{margin-top:16px;min-height:1.6em}
-.out table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}.out td,.out th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-.verdict{display:inline-block;font-weight:700;padding:4px 12px;border-radius:999px;border:2px solid currentColor}
-.verdict.clear{color:var(--ok)}.verdict.review{color:var(--warn)}.verdict.likely_match{color:var(--bad)}
-.tabs [role=tablist]{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:-1px}
-.tabs [role=tab]{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:transparent;color:var(--fg);cursor:pointer}
-.tabs [role=tab][aria-selected=true]{background:var(--card);font-weight:700}
-.tabs [role=tabpanel]{background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:14px;position:relative}
-.tabs [role=tabpanel] h3{margin:0 0 8px;font-size:15px}
-pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
-pre{background:var(--bg);border:1px solid var(--line);padding:14px;border-radius:10px;overflow:auto;margin:0}
-.copy{position:absolute;top:14px;right:14px;min-height:36px;padding:4px 12px;background:var(--bg);color:var(--accent);font-size:14px}
-footer{border-top:1px solid var(--line);margin-top:48px;padding:24px 0 40px;color:var(--muted);font-size:14px}
-small{color:var(--muted)}
-@media (prefers-reduced-motion:no-preference){.btn,.tool{transition:transform .15s ease}.tool:hover{transform:translateY(-2px)}}
-@media (max-width:560px){.copy{position:static;margin-top:8px}}`;
-
-const BUY_CSS = `
-.buy{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:12px}
-.buy .amounts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px;border:0;padding:0}
-.buy .amounts label{display:inline-flex}.buy .amounts input{position:absolute;opacity:0;pointer-events:none}
-.buy .amounts span{min-height:44px;display:inline-flex;align-items:center;padding:8px 16px;border-radius:999px;border:1px solid var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
-.buy .amounts input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
-.buy .amounts input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
-.buy .pay{display:flex;flex-wrap:wrap;gap:10px}
-.buy button.card{background:#ffd60a;border-color:#ffd60a;color:#141000;font-size:17px;padding:10px 24px}.buy button.pp{background:transparent;color:var(--accent)}
-.buy button:disabled{opacity:.6;cursor:wait}
-.buy .key{margin-top:12px;font-size:14px}.buy .key input{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;width:100%;max-width:420px;padding:8px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--fg)}
-.buy .msg{min-height:1.4em;margin:10px 0 0;font-size:14px}`;
+/** What only the home page needs: the developer part, on the dark band. */
+const DEV_CSS = `
+.dev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 60px;margin-top:38px}.dev h3{margin-bottom:12px}.dev p{margin-top:10px}.dev .wide{grid-column:1/-1}
+.try form{display:flex;gap:12px;flex-wrap:wrap}.try label{flex-basis:100%;font-weight:600}.try .acts{width:100%}
+.out{margin-top:16px;min-height:1.6em}.out table{width:100%;border-collapse:collapse;font-size:16px;margin-top:10px}.out td,.out th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid #6d4c7f;vertical-align:top}
+.verdict{display:inline-block;font-weight:750;padding:5px 13px;border-radius:4px;background:#fff}.verdict.clear{color:var(--clear)}.verdict.review{color:var(--look)}.verdict.likely_match{color:var(--stop)}
+.tabs [role=tablist]{display:flex;gap:4px 22px;flex-wrap:wrap}.tabs [role=tab]{font:650 17px/1.2 var(--text);min-height:46px;padding:0;border:0;border-bottom:4px solid transparent;background:transparent;color:#dccbe6;cursor:pointer}.tabs [role=tab]:hover{color:#fff}.tabs [role=tab][aria-selected=true]{color:#fff;border-color:var(--saf)}
+.tabs [role=tabpanel]{position:relative;margin-top:14px}.tabs [role=tabpanel] h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}pre{background:#1a0724;color:#f3e9f8;padding:18px 20px;border-radius:5px;overflow:auto;margin:0;line-height:1.6}
+.copy{font:650 15.5px/1.2 var(--text);position:absolute;top:9px;right:9px;min-height:44px;padding:6px 16px;background:var(--saf);color:var(--ink);border:0;border-radius:4px;cursor:pointer}
+.tools li{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) auto;gap:4px 28px;padding:15px 0;border-top:1px solid #6d4c7f}.tools code{font-weight:700;font-size:16px}.tools p{margin:0;color:#dccbe6;font-size:16.5px}.price{font-weight:750;font-variant-numeric:tabular-nums}
+@media (max-width:980px){.dev{grid-template-columns:minmax(0,1fr)}}@media (max-width:680px){.copy{position:static;margin-top:10px}.tools li{grid-template-columns:minmax(0,1fr) auto}.tools p{grid-column:1/-1;grid-row:2}}`;
 
 /**
  * Try-it box, setup tabs and copy buttons. Results are built with createElement/textContent only,
@@ -415,19 +346,16 @@ const PAGE_JS = `
   });
 })();`;
 
-/** Human-readable landing page for developers, buyers and directory reviewers. */
+/** The home page: three checks anyone can use at once, then prices, then what developers and agents need. */
 export function landingHtml(baseUrl: string, network: string, extras: string[] = [], opts: { credits?: boolean; trialPerDay?: number; lists?: readonly string[] } = {}): string {
   const w = listWords(opts.lists);
   const primary = network === "eip155:8453" ? "Base" : network === "eip155:84532" ? "Base Sepolia (testnet)" : network;
   const chain = [primary, ...extras.map((n) => EXTRA_USDC[n]?.label ?? n)].join(", ");
   const trial = opts.trialPerDay ?? 0;
+  const usd = (t: ToolName) => `$${PRICES[t].usd.toFixed(2)}`;
   const tools = (Object.keys(PRICES) as ToolName[]).sort((a, b) => PRICES[a].usd - PRICES[b].usd);
-  const cards = tools
-    .map((t) => {
-      const p = PRICES[t];
-      const tag = p.usd === 0 ? "Free, always" : p.trialEligible && trial > 0 ? "Free trial calls daily" : p.tier === "premium" ? "Premium" : "Basic";
-      return `<li class="tool"><h3><code>${t}</code><span class="price">${p.usd === 0 ? "Free" : "$" + p.usd.toFixed(2)}</span></h3><p>${esc(TOOL_DOCS[t].summary)}</p><span class="tag">${tag}</span></li>`;
-    })
+  const rows = tools
+    .map((t) => `<li><code>${t}</code><p>${esc(TOOL_DOCS[t].summary)}${PRICES[t].usd > 0 && PRICES[t].trialEligible && trial > 0 ? " Free trial calls daily." : ""}</p><span class="price">${PRICES[t].usd === 0 ? "Free" : usd(t)}</span></li>`)
     .join("\n");
   const snippets = setupSnippets(baseUrl);
   const tabs = snippets.map((s, i) => `<button type="button" role="tab" id="tab-${s.id}" aria-controls="panel-${s.id}" aria-selected="${i === 0}">${esc(s.label)}</button>`).join("");
@@ -439,90 +367,75 @@ export function landingHtml(baseUrl: string, network: string, extras: string[] =
 <title>Sanctions and company checks for people and AI agents | Counterparty MCP</title>
 <meta name="description" content="Check a company or person against the ${w.short} sanctions lists before you pay. See why each name matched and keep a dated record. Free, no sign-up.">
 ${pageMeta(baseUrl, "/", "Know who you're about to pay: free sanctions check", "Sanctions lists with a reason for every match, whole supplier lists, SEC red flags, financials and LEI ownership. Free to try.")}
-<meta name="theme-color" content="#0c1f4a">
-<link rel="icon" href="/icon.png">
-<style>${PAGE_CSS}${opts.credits ? BUY_CSS : ""}</style></head><body>
+<meta name="theme-color" content="#f6bb2f">
+<link rel="icon" href="/icon.png"><link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<style>${LOOK_CSS}${DEV_CSS}</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="hero"><div class="wrap">
-<nav class="top" aria-label="Main"><a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Counterparty MCP</a>
-<ul><li><a href="/check">Check a name</a></li><li><a href="#tools">Tools</a></li><li><a href="#connect">Connect</a></li><li><a href="#cost">Prices</a></li><li><a href="/llms-full.txt">Docs</a></li></ul></nav>
-<div class="top2"><div>
-<h1>Know who you're about to pay.</h1>
-<p class="lead">Type a company or a person. In seconds you see whether they are on the ${w.short} sanctions lists, why the name matched, and a dated record to keep.</p>
-<form class="ask" action="/check" method="get"><input name="name" required minlength="2" maxlength="200" placeholder="Company or person" aria-label="Company or person name to check"><button class="btn primary" type="submit">Check free</button></form>
-<div class="cta"><a class="btn ghost" href="/check#list">Check a whole list</a><a class="btn ghost" href="#cost">See prices</a></div>
-</div>
-<figure class="slip"><dl><dt>Pay to</dt><dd>Vostok Example Trading</dd><dt>For</dt><dd>40 pallets of tiles</dd><dt>Amount</dt><dd>USD 48,200.00</dd></dl>
-<div class="no"><b>Stop. Likely match</b><span>This supplier is on a sanctions list.</span></div>
-<figcaption>An example with a made-up company.</figcaption></figure>
-</div>
-<ul class="badges" aria-label="Highlights"><li>${w.short} sanctions lists</li><li>Free to start, no sign-up</li><li>Pay per check, no subscription</li><li>Works in Claude, Cursor and any MCP client</li></ul>
+<header class="saf hero"><div class="in">${nav()}
+<div class="top"><h1>Know who you’re about to pay.</h1>
+<p>Write the name. The answer is stamped across the cheque: on a sanctions list, worth a closer look, or clear. ${trial > 0 ? `${trial} free checks a day, no sign-up.` : "No sign-up."}</p></div>
+<div id="main" style="padding-bottom:64px">${chequeHtml(opts)}</div>
 </div></header>
-<main id="main" class="wrap">
-<section id="cost" aria-labelledby="cost-h">
-<h2 id="cost-h">What a check costs</h2>
-<table class="cost">
-<tr><th scope="row">One name</th><td>The answer, the reason for each match, and a record to print or download.</td><td>${trial > 0 ? `${trial} free a day, then ` : ""}$${PRICES.screen_sanctions.usd.toFixed(2)}</td></tr>
-<tr><th scope="row">A list of up to 25</th><td>Paste your suppliers. The names that need a look come first.</td><td>$${PRICES.screen_sanctions_batch.usd.toFixed(2)}</td></tr>
-<tr><th scope="row">A brief on a US-listed company</th><td>Red-flag filings, late filings, financial ratios, and who owns whom.</td><td>$${PRICES.counterparty_brief.usd.toFixed(2)}</td></tr>
-</table>
-<div class="cta"><a class="btn primary" href="/check">Check a name free</a>${opts.credits ? `<a class="btn line" href="#buy">Buy $5 of credit</a>` : ""}</div>
-</section>
-<section id="try" aria-labelledby="try-h">
-<h2 id="try-h">For AI agents and developers: try a call</h2>
-<p class="sub">Search SEC registrants for free${trial > 0 ? `, or run a real sanctions screen with one of your ${trial} free trial calls today` : ""}. No wallet, key or signup.</p>
-<div class="try"><form id="tryform">
+<main>
+<section class="sec lil" aria-labelledby="two-h"><div class="in">
+<h2 id="two-h">A clean name isn't enough. Check the invoice</h2>
+<p class="sub">A real supplier's name can sit above a thief's bank details. Check both here, free, as often as you like.</p>
+<div class="two at">${ibanHtml()}${signsHtml()}</div>
+${fileHtml()}
+</div></section>
+<section class="sec" aria-labelledby="mail-h"><div class="in">
+<h2 id="mail-h">Four giveaways in one short email</h2>
+<p class="sub">A changed bank account often arrives like this.</p>
+<div class="two at">${mailHtml()}${askHtml()}</div>
+</div></section>
+<section class="sec lil" id="list" aria-labelledby="list-h"><div class="in">
+<h2 id="list-h">Check every supplier in one go</h2>
+<p class="sub">Paste up to ${BATCH_MAX_NAMES} names. The ones that need a look come first, and one record covers them all.</p>
+${listHtml(opts)}
+</div></section>
+<section class="sec" id="cost" aria-labelledby="cost-h"><div class="in">
+<h2 id="cost-h">Small change, and only when you need more</h2>
+<p class="sub">No subscription and nothing to cancel.</p>
+<div class="notes">
+<div class="note"><span class="huge">${usd("screen_sanctions")}</span><h3>One name</h3><p>The answer, the reason for each match, and a record to keep.</p>${trial > 0 ? `<p class="free">Your first ${trial} each day are free</p>` : ""}</div>
+<div class="note"><span class="huge">${usd("screen_sanctions_batch")}</span><h3>A list of up to ${BATCH_MAX_NAMES}</h3><p>Paste your suppliers and get one record for all of them.</p><p class="free">Less than a cent a name</p></div>
+<div class="note"><span class="huge">${usd("counterparty_brief")}</span><h3>A brief on a US-listed company</h3><p>Red-flag filings, late filings, financial ratios, and who owns whom.</p><p class="free">Free if there is no such company</p></div>
+</div>
+${opts.credits ? buyHtml() : ""}
+</div></section>
+<section class="sec lil" aria-labelledby="guides-h"><div class="in">
+<h2 id="guides-h">When you want to read up first</h2>
+<ul class="guides" style="margin-top:30px">${Object.entries(GUIDES).map(([p, g]) => `<li><a href="${p}"><b>${esc(g.h1)}</b><span>${esc(g.card)}</span></a></li>`).join("")}</ul>
+</div></section>
+<section class="sec dark" id="developers" aria-labelledby="dev-h"><div class="in">
+<h2 id="dev-h">For AI agents and developers</h2>
+<p class="sub">Add one address to Claude, Cursor or your own agent, then ask: “Screen these 20 suppliers and give me a brief on Acme.” You pay only when a call succeeds, and a retry with the same payment never charges twice.</p>
+<div class="dev">
+<div class="wide" id="connect"><h3>Connect</h3><div class="tabs"><div role="tablist" aria-label="Setup instructions">${tabs}</div>
+${panels}
+</div><p><small>Address: <code>${esc(baseUrl)}/mcp</code> (Streamable HTTP, stateless). Paid tools follow the x402 MCP transport, and each is also a plain HTTP x402 endpoint at <code>/x402/&lt;tool&gt;</code>.</small></p></div>
+<div class="try" id="try"><h3>Try a call</h3><form id="tryform">
 <label for="tryq">Company or person name</label>
-<input id="tryq" name="q" required minlength="2" maxlength="200" autocomplete="off" placeholder="e.g. Rosneft Oil, Tesla, Acme Trading LLC">
-<button type="submit" data-tool="resolve_company">Find company (free)</button>${trial > 0 ? `
-<button type="submit" class="alt" data-tool="screen_sanctions">Screen for sanctions (free trial)</button>` : ""}
+<input id="tryq" name="q" required minlength="2" maxlength="200" autocomplete="off" value="Tesla">
+<div class="acts"><button type="submit" class="btn gold sm" data-tool="resolve_company">Find company (free)</button>${trial > 0 ? `
+<button type="submit" class="btn line sm" data-tool="screen_sanctions">Screen for sanctions (free trial)</button>` : ""}</div>
 </form>
 <div class="out" id="tryout" aria-live="polite"></div></div>
-</section>
-<section aria-labelledby="how-h">
-<h2 id="how-h">How it works</h2>
-<ol class="steps">
-<li><strong>Connect</strong><br>Add one URL to Claude, Cursor or your agent. Nothing to install.</li>
-<li><strong>Ask</strong><br><em>"Screen these 20 suppliers for sanctions and give me a brief on Acme."</em></li>
-<li><strong>Decide</strong><br>Get clear / review / likely match, the reason for every hit and links to the official record.</li>
-</ol>
-</section>
-<section id="tools" aria-labelledby="tools-h">
-<h2 id="tools-h">Tools and prices</h2>
-<p class="sub">You pay only when a call succeeds, and retrying with the same payment never charges twice.</p>
-<ul class="grid" style="list-style:none;padding:0;margin:0">
-${cards}
-</ul>
-</section>
-<section id="connect" aria-labelledby="connect-h">
-<h2 id="connect-h">Connect</h2>
-<p class="sub">Endpoint: <code>${esc(baseUrl)}/mcp</code> (Streamable HTTP, stateless). Paid tools follow the x402 MCP transport; every paid tool is also a plain HTTP x402 endpoint at <code>/x402/&lt;tool&gt;</code>.</p>
-<div class="tabs"><div role="tablist" aria-label="Setup instructions">${tabs}</div>
-${panels}
+<div id="pay"><h3>How an agent pays</h3>
+<p><b>Free first.</b> <code>resolve_company</code> is always free${trial > 0 ? `, and basic tools include ${trial} free calls a day` : ""}.</p>
+<p><b>Crypto wallet.</b> Add <a href="https://github.com/coinbase/payments-mcp">Coinbase Payments MCP</a> or <a href="https://docs.cdp.coinbase.com/ai-agents/coinbase-for-agents/wallet-mcp">Coinbase Wallet MCP</a> with a few dollars of USDC on ${esc(chain)}. Your assistant pays cents per call.</p>
+${opts.credits ? `<p><b>Card or PayPal.</b> <a href="#buy">Buy credit</a>, then send your key as a header:</p>
+<pre>${esc(JSON.stringify({ mcpServers: { counterparty: { type: "http", url: `${baseUrl}/mcp`, headers: { Authorization: "Bearer cpk_..." } } } }, null, 2))}</pre>` : ""}</div>
+<div class="wide" id="tools"><h3>Tools and prices</h3><ul class="tools">
+${rows}
+</ul></div>
+<div class="wide"><h3>Files</h3>
+<p><a href="/llms.txt">llms.txt</a> and <a href="/llms-full.txt">llms-full.txt</a>: tool docs for agents. <a href="/pricing.json">pricing.json</a> and <a href="/.well-known/x402">/.well-known/x402</a>: machine-readable prices. <a href="/.well-known/mcp/server.json">server.json</a>: listed in the official MCP Registry as <code>io.github.7eeeshan/counterparty-mcp</code>. <a href="https://glama.ai/mcp/connectors/io.github.7eeeshan/counterparty-mcp">Glama connector listing</a>: health checks and tool scores. 60 requests a minute per client.</p></div>
 </div>
-</section>
-<section id="pay" aria-labelledby="pay-h">
-<h2 id="pay-h">How to pay</h2>
-<ol class="steps">
-<li><strong>Free first</strong><br><code>resolve_company</code> is always free${trial > 0 ? `, and basic tools include ${trial} free calls a day` : ""}.</li>
-<li><strong>Crypto wallet</strong><br>Add <a href="https://github.com/coinbase/payments-mcp">Coinbase Payments MCP</a> or <a href="https://docs.cdp.coinbase.com/ai-agents/coinbase-for-agents/wallet-mcp">Coinbase Wallet MCP</a> with a few dollars of USDC on ${esc(chain)}. Your assistant pays cents per call.</li>
-${opts.credits ? `<li><strong>Card or PayPal</strong><br>Buy prepaid credit below and add the access key to your connection.</li>` : ""}
-</ol>
-${opts.credits ? buyHtml(baseUrl) : ""}
-</section>
-<section aria-labelledby="dev-h">
-<h2 id="dev-h">Files for agents and developers</h2>
-<ul>
-<li><a href="/llms.txt">llms.txt</a> and <a href="/llms-full.txt">llms-full.txt</a>: tool docs for agents</li>
-<li><a href="/pricing.json">pricing.json</a> and <a href="/.well-known/x402">/.well-known/x402</a>: machine-readable prices</li>
-<li><a href="/.well-known/mcp/server.json">server.json</a>: listed in the official MCP Registry as <code>io.github.7eeeshan/counterparty-mcp</code></li>
-<li><a href="https://glama.ai/mcp/connectors/io.github.7eeeshan/counterparty-mcp">Glama connector listing</a>: health checks and tool scores</li>
-</ul>
-</section>
+</div></section>
 </main>
-<footer><div class="wrap">
-<p>Data: ${w.long} sanctions lists, SEC EDGAR, GLEIF. Results are informational screening, not legal advice; confirm potential matches against the cited source. Guides: ${guideLinks()}. Rate limit: 60 requests a minute per client.</p>
-</div></footer>
+${foot(w.long)}
+${toolsEnd()}
 <script>${PAGE_JS}</script>
 ${opts.credits ? `<script>${BUY_JS}</script>` : ""}
 </body></html>`;
