@@ -17,14 +17,14 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** Length of an IBAN in each country that uses one (SWIFT IBAN registry, release 102). */
 export const IBAN_LENGTH: Record<string, number> = { AD: 24, AE: 23, AL: 28, AT: 20, AZ: 28, BA: 20, BE: 16, BG: 22, BH: 22, BI: 27, BR: 29, BY: 28, CH: 21, CR: 22, CY: 28, CZ: 24, DE: 22, DJ: 27, DK: 18, DO: 28, EE: 20, EG: 29, ES: 24, FI: 18, FK: 18, FO: 18, FR: 27, GB: 22, GE: 22, GI: 23, GL: 18, GR: 27, GT: 28, HN: 28, HR: 21, HU: 28, IE: 22, IL: 23, IQ: 23, IS: 26, IT: 27, JO: 30, KW: 30, KZ: 20, LB: 28, LC: 32, LI: 21, LT: 20, LU: 20, LV: 21, LY: 25, MC: 27, MD: 24, ME: 22, MK: 19, MN: 20, MR: 27, MT: 31, MU: 30, NI: 28, NL: 18, NO: 15, OM: 23, PK: 24, PL: 28, PS: 29, PT: 25, QA: 29, RO: 24, RS: 22, RU: 33, SA: 24, SC: 31, SD: 18, SE: 24, SI: 19, SK: 24, SM: 27, SO: 23, ST: 25, SV: 28, TL: 23, TN: 24, TR: 26, UA: 29, VA: 22, VG: 24, XK: 20, YE: 30 };
 /** Common places to buy from that have no IBAN of their own. */
-const NO_IBAN = ["AU", "BD", "CA", "CN", "HK", "ID", "IN", "JP", "KE", "KR", "LK", "MX", "MY", "NG", "NZ", "PH", "SG", "TH", "TW", "TZ", "US", "VN", "ZA"];
+const NO_IBAN = ["AF", "AM", "AR", "AU", "BD", "BO", "CL", "CO", "ET", "GH", "KH", "MA", "MM", "NP", "PE", "RW", "UG", "UY", "UZ", "ZM", "CA", "CN", "HK", "ID", "IN", "JP", "KE", "KR", "LK", "MX", "MY", "NG", "NZ", "PH", "SG", "TH", "TW", "TZ", "US", "VN", "ZA"];
 const PLACE: Record<string, string> = { XK: "Kosovo", TR: "Türkiye", PS: "Palestine", HK: "Hong Kong", VG: "British Virgin Islands", ST: "São Tomé and Príncipe" };
 
 /** The country picker, in alphabetical order, with the names written by the platform. */
 function countries(picked: string): string {
   const dn = new Intl.DisplayNames(["en"], { type: "region" });
   const all = [...Object.keys(IBAN_LENGTH), ...NO_IBAN].map((c): [string, string] => [c, PLACE[c] ?? dn.of(c) ?? c]);
-  return all.sort((a, b) => a[1].localeCompare(b[1], "en")).map(([c, n]) => `<option value="${c}"${c === picked ? " selected" : ""}>${esc(n)}</option>`).join("");
+  return all.sort((a, b) => a[1].localeCompare(b[1], "en")).map(([c, n]) => `<option value="${c}"${c === picked ? " selected" : ""}>${esc(n)}</option>`).join("") + `<option value="">Another country</option>`;
 }
 
 const TOOLS_JS = String.raw`(function(){
@@ -249,10 +249,11 @@ const TOOLS_JS = String.raw`(function(){
       parts.textContent="";say.textContent="";
       if(!s){say.appendChild(el("p","Write the account number exactly as it is on the invoice."));keep("bank");return}
       var need=LEN[c];
-      if(!/^[A-Z]{2}/.test(s)){big="This isn't an IBAN";small="An IBAN starts with two letters for the country. "+(LEN[at]?place(at)+" uses IBANs of "+LEN[at]+" characters, so ask for it.":"Check the account number and the SWIFT code with the supplier by phone.")}
+      if(!/^[A-Z]{2}/.test(s)){big="This isn't an IBAN";small="An IBAN starts with two letters for the country. "+(!at?"Many countries don't use them. Confirm the account number and the SWIFT code by phone.":LEN[at]?place(at)+" uses IBANs of "+LEN[at]+" characters, so ask for it.":"Check the account number and the SWIFT code with the supplier by phone.")}
       else if(!need){kind="stop";bad=true;big="No country uses IBANs that start with "+c;small="Look at the first two letters again."}
       else if(s.length!==need){kind=s.length>need?"stop":"look";bad=s.length>need;big=s.length<need?(need-s.length)+" character"+(need-s.length>1?"s":"")+" missing":(s.length-need)+" too many";small=(c===at?"An IBAN in "+place(c):"An IBAN that starts with "+c)+" has "+need+" characters. This has "+s.length+"."}
       else if(mod97(s)!==1){kind="stop";bad=true;var w=swap(s);big="There is a mistake in this number";small="The check digits don't fit, so at least one character is wrong. "+(w?"Look at “"+w+"”: the two may be the wrong way round.":"Compare it with the invoice, character by character.")}
+      else if(!at){big="The bank is in "+place(c);small="The number is written correctly. Is that where your supplier is? If not, ask why, by phone, before you pay."}
       else if(c!==at){big="The account is in another country";small="The number is written correctly, but the bank is in "+place(c)+" and your supplier is in "+place(at)+". Ask why, by phone, before you pay."}
       else{kind="clear";big="Written correctly, and in the right country";small="This shows the number is real in form. It can't show whose account it is, so call the supplier on a number you already had and have them read it out."}
       var add=function(t,v,x){if(!v)return;var d=el("div",v,x?"bad":"");d.insertBefore(el("span",t),d.firstChild);parts.appendChild(d)};
