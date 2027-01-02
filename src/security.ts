@@ -27,6 +27,7 @@ export async function cspFor(html: string): Promise<string> {
     `script-src ${hashes.length ? hashes.join(" ") : "'none'"}`,
     "style-src 'unsafe-inline'",
     "img-src 'self' data:",
+    "font-src 'self'",
     "connect-src 'self'",
     "form-action 'self'",
     "base-uri 'none'",
